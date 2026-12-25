@@ -1,0 +1,79 @@
+# Hypermonitors: design
+
+Shows what belts, pipes, machines and the power grid are doing: on the spot, and gathered on screens.
+
+## Buildings
+| Class | Name | What |
+| --- | --- | --- |
+| `AHypermonitorsMonitor` | Inline Monitor | A sensor with its own display panel. |
+| `AHypermonitorsSensor` | Sensor | Small puck with a status light. Same readings, no panel. |
+| `AHypermonitorsScreen` | Monitor Screen | 4 x 3 m, up to 9 rows. Wall or floor. |
+| `AHypermonitorsLargeScreen` | Large Monitor Screen | 8 x 4 m, up to 2 columns of 12 rows. Wall or floor. |
+
+Monitors and sensors are one thing in code: both read, both can be named, both can join a network, both appear on screens.
+
+## What they attach to, and the headline number
+| Target | Headline | Bar (max) | Also |
+| --- | --- | --- | --- |
+| Belt | items/min past this point | belt speed | item, or "Mixed items" |
+| Pipe, pump, valve, junction | m³/min | flow limit | fluid, fill % |
+| Machine with a recipe | items or m³/min made (recipe rate x share of the last minute spent producing) | recipe rate at its clock speed | status, efficiency %, MW used |
+| Miner, extractor | items or m³/min | extraction rate | status, MW used |
+| Generator | MW now | MW capacity | fuel, status |
+| Storage, fluid buffer | content | capacity | net change a minute, time to full or empty |
+| Power storage | MWh stored | capacity | MW in or out, time to full or empty |
+| Power pole, switch | MW used by the grid | MW capacity | MW produced |
+| AWESOME Sink | items/min on the belt that feeds it (the game keeps no count per sink) | belt speed | coupons and points a minute, status |
+| Any other factory building | MW used | its maximum | status |
+
+Units are the game's: items/min, m³/min, MW, MWh.
+
+## Common uses, and what serves them
+1. Which line is slow? Every reading has a bar against its maximum, coloured by share.
+2. What stopped, and why? Status: Running, Idle, Paused, No power, and "Nothing attached".
+3. Tell me before it breaks: a low and a high alarm per sensor. Alarmed sensors light red, their rows turn red and go first.
+4. How much in total? A screen can show a totals line per item and kind of reading (made, on belts, stored).
+5. When does the tank run dry? Time to empty or full from the net change.
+6. Did it dip while I was away? The sensor window draws the last 10 minutes.
+7. Same setup again: copy and paste settings (the game's own clipboard), and Blueprints keep names, networks and which rows a screen shows.
+8. Zero setup: an unnamed sensor is named after what it reads ("Fuel, Pipeline Mk.2"), and a screen with nothing picked shows its whole network.
+
+## Networks
+A network is a name (at most 24 characters, trimmed, compared without case; "" is the default network, shown as "Main").
+A screen shows one network, or all. With rows picked it shows only those, in that order; otherwise everything on the
+network: named ones by name, then unnamed ones by kind of building, up to 96 sensors a screen. Rows and text grow to fill the face (`FitPage`), or the player
+picks one column, two columns or tiles. Screens with more rows than fit turn the page every 8 s.
+
+## Rules
+- The server measures; clients draw. `FHypermonitorsReading` holds numbers, classes and enums only, never text: a
+  dedicated server never translates. All text comes from `Private/HypermonitorsText.cpp`, on the client.
+- Nothing per frame. The subsystem samples every sensor each 0.5 s and rebuilds each screen's rows each 1 s; a value is
+  replicated only when it has changed noticeably. Displays exist only near the local player, and redraw only on change.
+- Belts are counted by the game's own monitor (`AFGBuildableConveyorMonitor`, our parent class), so an unmonitored belt
+  costs nothing and fast Hyperbelts count right.
+- A sensor whose belt or pipe is replaced (upgrade, splitter) finds the new one at its place. If nothing is there it stays,
+  reading "Nothing attached".
+- Each value from a client is clamped on the server.
+- No text or code is copied from other mods. FicsIt-Networks is GPL-3: ideas only.
+
+## Axes
+cm. Monitor and sensor origins are on the target: the belt's or pipe's centre line, or the machine's surface.
+X runs along the belt or pipe; Z is up. Screens: origin at the middle of the back plane, the display facing **+Y**,
+X to the viewer's right, Z up; on a floor the legs reach down to z = -(height / 2 + 60).
+
+| Mount | Origin | Panel centres (display 140 x 70 cm, faces the given way) |
+| --- | --- | --- |
+| Belt | belt centre line (vanilla belt: 178 wide, top at z = 10) | (0, 118, 60) facing +Y; (0, -118, 60) facing -Y |
+| Pipe | pipe centre line (radius 75-80) | (0, 8, 145) facing +Y; (0, -8, 145) facing -Y |
+| Wall | on the surface, +Y out of it | (0, 12, 0) facing +Y |
+| Stand | on the surface, Z out of it | (0, 8, 120) facing +Y; (0, -8, 120) facing -Y |
+
+The sensor is one mesh for every mount: origin at its foot, Z out of the surface, about 30 cm across and 35 high. It sits
+on the belt's edge (y = 95, z = 10), on top of the pipe (z = 78) or on the machine's surface.
+
+## Meshes (`/Hypermonitors/Models/`)
+`SM_HypermonitorsPanelBelt`, `...PanelPipe`, `...PanelWall`, `...PanelStand`, `...Sensor`, `...Screen`, `...ScreenLarge`,
+`...ScreenLegs`, `...ScreenLargeLegs`. Two material slots: `factory` (the game's shared material; takes paint) and `light`.
+Light materials: `MI_HypermonitorsLight{Good,Warn,Bad,Off}`. The display faces are flat dark `factory` steel recessed 1 cm;
+the live display is a widget drawn 0.5 cm in front of the positions above.
+Icons: `/Hypermonitors/Icons/T_Hypermonitors{Monitor,Sensor,Screen,ScreenLarge}_{256,512}`, `T_HyperCategory_128`.

@@ -1,0 +1,19 @@
+# Testing 0.1.0 in the game
+
+About 15 minutes. The server checks cover the numbers, saving and speed. What they can't see is everything drawn on your
+screen, so that is what this is for. Use a copy of a save.
+
+1. **Belt.** Build an Inline Monitor on a moving belt. Both displays are readable, the right way round, and show the item,
+   the rate and a bar.
+2. **Pipe.** One on a level pipe, one on a vertical pipe. Scroll turns them.
+3. **Machine and power.** Aim one at a constructor's belt input: it snaps above it. Do the same on the constructor beside it, and the two line up. One on the bare side of a constructor (50 cm grid), one on top of it, one on a power pole. Then a Sensor on each: its light is green when running, amber when stopped.
+4. **Window.** Press E on a monitor. Type a name with the letter E in it, a network, and "Alarm above" 1. Save. Its light and frame turn red.
+5. **Screen.** Build a Monitor Screen on a wall (flat, no legs) and a Large one on a floor (on legs, scroll turns it). They list everything on their network, with the alarm at the top and red.
+6. **Pick rows.** Press E on a screen, click two sensors, change their order, turn on totals, save. Then try each layout, with 1, 4 and 20 sensors: text grows to fill the screen and nothing is cut off.
+7. **Upgrade** the belt under a monitor. It keeps reading within a few seconds.
+8. **Blueprint.** Put a belt with a monitor and a screen in a Blueprint. The preview shows the right stand and legs, and the copy reads its own belt.
+9. **Walk away and back** (about 40 m from a monitor). The display switches off and on without a hitch. Compare `stat unit` with many in view.
+10. **Icons and setting.** All four have an icon in Logistics, by the game's belt monitor, and so do the MAM tree and its two researches. Then pause menu >
+    **Mods** > **Hypermonitors** > **Show in the Hyper build menu tab**: on moves them to the Hyper tab, off moves them back.
+
+Worth a screenshot if off: display too bright, dark, blurred or mirrored; text cut off; a model floating or sunk in.

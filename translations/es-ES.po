@@ -1,0 +1,567 @@
+# Hypermonitors Spanish (Spain) translation.
+# 
+msgid ""
+msgstr ""
+"Project-Id-Version: Hypermonitors\n"
+"Language-Team: \n"
+"Language: es-ES\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: HypermonitorsHologram.cpp
+msgctxt "Hypermonitors,AimAtSurface"
+msgid "Aim at a wall, the side of a building or a floor"
+msgstr "Apunta a una pared, al lateral de una estructura o al suelo"
+
+#: HypermonitorsHologram.cpp
+msgctxt "Hypermonitors,AimAtTarget"
+msgid "Aim at a belt, pipe, machine, storage or power pole"
+msgstr "Apunta a una cinta, tubería, máquina, contenedor o poste de electricidad"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingLargeScreen"
+msgid "Large Monitor Screen"
+msgstr "Pantalla de monitorización grande"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingMonitor"
+msgid "Inline Monitor"
+msgstr "Monitor de línea"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingMonitorDescription"
+msgid "Reads the belt, pipe, machine, storage or power pole it is on, and shows it on its own display. Screens list it too."
+msgstr "Se coloca en una cinta, tubería, máquina, contenedor o poste de electricidad y muestra sus datos en su propia pantalla. También aparece en las pantallas de monitorización."
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingScreen"
+msgid "Monitor Screen"
+msgstr "Pantalla de monitorización"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingScreenDescription"
+msgid "Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor."
+msgstr "Muestra los monitores y sensores de una red, o solo los que elijas. Se coloca en una pared o en el suelo."
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingSensor"
+msgid "Sensor"
+msgstr "Sensor"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingSensorDescription"
+msgid "Reads the belt, pipe, machine, storage or power pole it is on. Its light shows how it is doing, and screens list it."
+msgstr "Se coloca en una cinta, tubería, máquina, contenedor o poste de electricidad y lee sus datos. Su luz indica el estado, y también aparece en las pantallas de monitorización."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ConfigDescription"
+msgid "Your own game's preferences; they change nothing for other players."
+msgstr "Preferencias solo para ti: no cambian nada para los demás jugadores."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ConfigName"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTab"
+msgid "Hyper"
+msgstr "Hyper"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTabName"
+msgid "Show in the Hyper build menu tab"
+msgstr "Mostrar en la pestaña Hyper del menú de construcción"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTabTip"
+msgid "Off: monitors, sensors and screens sit in the Logistics tab, just after the game's own belt monitor.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
+msgstr "Desactivado: los monitores, sensores y pantallas aparecen en la pestaña Logística, justo después del monitor de cintas del juego.\n\nActivado: pasan a su propia pestaña Hyper, que comparten con los demás mods Hyper si están instalados."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchFlow"
+msgid "Flow Monitoring"
+msgstr "Monitorización de flujo"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchFlowInfo"
+msgid "Unlocks the Inline Monitor and the Sensor, which read belts, pipes, machines, storage and power."
+msgstr "Desbloquea el Monitor de línea y el Sensor, que leen los datos de cintas, tuberías, máquinas, contenedores y energía."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchScreens"
+msgid "Monitor Screens"
+msgstr "Pantallas de monitorización"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchScreensInfo"
+msgid "Unlocks two sizes of screen that list your monitors and sensors."
+msgstr "Desbloquea dos tamaños de pantalla que muestran tus monitores y sensores."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTree"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTreeAfter"
+msgid "Monitors for belts, pipes, machines and power, and screens that list them all."
+msgstr "Monitores para cintas, tuberías, máquinas y energía, y pantallas que los muestran todos."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTreeBefore"
+msgid "See what your factory is doing."
+msgstr "Descubre qué está haciendo tu fábrica."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,Section"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusIdle"
+msgid "Idle"
+msgstr "En espera"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoPower"
+msgid "No power"
+msgstr "Sin energía"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoTarget"
+msgid "Nothing attached"
+msgstr "Nada acoplado"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusPaused"
+msgid "Paused"
+msgstr "En pausa"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusRunning"
+msgid "Running"
+msgstr "En marcha"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextAmount"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextBatteries"
+msgid "Power storage"
+msgstr "Acumuladores de energía"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextCharging"
+msgid "charging at {0}"
+msgstr "cargando a {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextConsumers"
+msgid "Power used"
+msgstr "Consumo de energía"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextContent"
+msgid "{0} / {1}"
+msgstr "{0} / {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextContentUnit"
+msgid "{0} / {1} {2}"
+msgstr "{0} / {1} {2}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextCoupons"
+msgid "{0} coupons/min"
+msgstr "{0} cupones/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextDays"
+msgid "{0} days"
+msgstr "{0} días"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextDischarging"
+msgid "giving {0}"
+msgstr "suministrando {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextEfficiency"
+msgid "{0} efficiency"
+msgstr "{0} de eficiencia"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextEmptyIn"
+msgid "empty in {0}"
+msgstr "se vacía en {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextFill"
+msgid "{0} full"
+msgstr "llena al {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextFullIn"
+msgid "full in {0}"
+msgstr "se llena en {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGaining"
+msgid "+{0}/min"
+msgstr "+{0}/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGenerators"
+msgid "Generators"
+msgstr "Generadores"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGrid"
+msgid "Power grid"
+msgstr "Red eléctrica"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextHours"
+msgid "{0} h"
+msgstr "{0} h"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextItemAtBuilding"
+msgid "{0}, {1}"
+msgstr "{0}, {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextItemCount"
+msgid "{0} {0}|plural(one=item,other=items)"
+msgstr "{0} {0}|plural(one=objeto,other=objetos)"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextLosing"
+msgid "-{0}/min"
+msgstr "-{0}/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMade"
+msgid "{0} made"
+msgstr "{0} (producción)"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMainNetwork"
+msgid "Main"
+msgstr "Principal"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMegawatts"
+msgid "{0} MW"
+msgstr "{0} MW"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMinutes"
+msgid "{0} min"
+msgstr "{0} min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMixed"
+msgid "Mixed items"
+msgstr "Objetos variados"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextNoItem"
+msgid "No item"
+msgstr "Sin objeto"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextPoints"
+msgid "{0} points/min"
+msgstr "{0} puntos/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextProduced"
+msgid "{0} produced"
+msgstr "{0} producidos"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextSensor"
+msgid "Sensor"
+msgstr "Sensor"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextSunk"
+msgid "{0} sunk"
+msgstr "{0} (triturado)"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmAbove"
+msgid "ALARM ABOVE"
+msgstr "ALARMA SI SUPERA"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmBelow"
+msgid "ALARM BELOW"
+msgstr "ALARMA SI BAJA DE"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmLines"
+msgid "Red lines: the alarms"
+msgstr "Líneas rojas: las alarmas"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmOff"
+msgid "Off"
+msgstr "Desactivada"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiAlarms"
+msgid "{0} in alarm"
+msgstr "{0} en alarma"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmsCross"
+msgid "This has to be higher than the alarm below, or the sensor is always in alarm."
+msgstr "Tiene que ser mayor que el límite inferior; si no, el sensor estará siempre en alarma."
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiAllNetworks"
+msgid "All networks"
+msgstr "Todas las redes"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBelowZero"
+msgid "Nothing reads below 0. Type 1 to be warned when it stops or runs empty."
+msgstr "Ningún valor baja de 0. Escribe 1 para recibir un aviso cuando se detenga o se vacíe."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiCancel"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiDown"
+msgid "Down"
+msgstr "Bajar"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmpty"
+msgid "No sensors on this network yet. Build a sensor and set its network to {0}."
+msgstr "Aún no hay sensores en esta red. Construye un sensor y asígnale la red {0}."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyAll"
+msgid "No sensors yet. Build a sensor on a belt, pipe or machine and it shows up here."
+msgstr "Aún no hay sensores. Construye uno en una cinta, tubería o máquina y aparecerá aquí."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyMain"
+msgid "No sensors on this network yet. Build a sensor on a belt, pipe or machine and it shows up here."
+msgstr "Aún no hay sensores en esta red. Construye uno en una cinta, tubería o máquina y aparecerá aquí."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiHighest"
+msgid "Highest: {0}"
+msgstr "Máximo: {0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiKeys"
+msgid "{0} or Esc closes without saving"
+msgstr "{0} o Esc para cerrar sin guardar"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayout"
+msgid "LAYOUT"
+msgstr "DISTRIBUCIÓN"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutAuto"
+msgid "Automatic"
+msgstr "Automática"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutOne"
+msgid "One column"
+msgstr "Una columna"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutTiles"
+msgid "Tiles"
+msgstr "Mosaico"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutTwo"
+msgid "Two columns"
+msgstr "Dos columnas"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLoading"
+msgid "Loading the sensors..."
+msgstr "Cargando los sensores..."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLowest"
+msgid "Lowest: {0}"
+msgstr "Mínimo: {0}"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiMoreTotals"
+msgid "+{0} more"
+msgstr "+{0} más"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiName"
+msgid "NAME"
+msgstr "NOMBRE"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNetwork"
+msgid "NETWORK"
+msgstr "RED"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoHistory"
+msgid "The graph fills in as time passes."
+msgstr "El gráfico se irá completando con el tiempo."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoMatch"
+msgid "No sensors here. Try another network or search."
+msgstr "No hay sensores aquí. Prueba con otra red u otra búsqueda."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoSensors"
+msgid "No sensors yet. Build one on a belt, pipe or machine."
+msgstr "Aún no hay sensores. Construye uno en una cinta, tubería o máquina."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNotANumber"
+msgid "Type a number from 0 up, or leave it blank for no alarm."
+msgstr "Escribe un número a partir de 0, o deja el campo vacío para no tener alarma."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNow"
+msgid "Now"
+msgstr "Ahora"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiOptionAlarms"
+msgid "Alarms first"
+msgstr "Alarmas primero"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiOptionTotals"
+msgid "Totals at the bottom"
+msgstr "Totales abajo"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiPage"
+msgid "{0}/{1}"
+msgstr "{0}/{1}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickMost"
+msgid "A screen shows at most {0} sensors. Pick the ones you want, or use more networks and screens."
+msgstr "Cada pantalla muestra {0} sensores como máximo. Elige los que quieras o usa más redes y pantallas."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickNone"
+msgid "Nothing picked: the screen shows all the sensors of its network. Click sensors to show only those."
+msgstr "Sin selección, la pantalla muestra todos los sensores de su red. Haz clic en sensores para mostrar solo esos."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickSome"
+msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors), in this order."
+msgstr "La pantalla solo muestra {0} {0}|plural(one=sensor elegido,other=sensores elegidos), en este orden."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSave"
+msgid "Save"
+msgstr "Guardar"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSearch"
+msgid "Search sensors"
+msgstr "Buscar sensores"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSensorHint"
+msgid "Screens list the sensors of their network. In alarm, the sensor and its rows turn red. Leave an alarm blank to turn it off."
+msgstr "Las pantallas muestran los sensores de su red. En caso de alarma, el sensor y sus filas se ponen en rojo. Deja una alarma vacía para desactivarla."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiShareOf"
+msgid "{0} of {1}"
+msgstr "{0} de {1}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiShows"
+msgid "SHOWS THE SENSORS OF"
+msgstr "MUESTRA LOS SENSORES DE"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiTenMinutesAgo"
+msgid "10 minutes ago"
+msgstr "Hace 10 minutos"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiTitle"
+msgid "TITLE"
+msgstr "TÍTULO"
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiTooHigh"
+msgid "TOO HIGH"
+msgstr "MUY ALTO"
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiTooLow"
+msgid "TOO LOW"
+msgstr "MUY BAJO"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiTotals"
+msgid "TOTALS"
+msgstr "TOTALES"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiUp"
+msgid "Up"
+msgstr "Subir"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiWithUnit"
+msgid "{0} ({1})"
+msgstr "{0} ({1})"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitEnergy"
+msgid "MWh"
+msgstr "MWh"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitFluid"
+msgid "m³"
+msgstr "m³"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitFluidRate"
+msgid "m³/min"
+msgstr "m³/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitItemRate"
+msgid "items/min"
+msgstr "objetos/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitItems"
+msgid "items"
+msgstr "objetos"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitPower"
+msgid "MW"
+msgstr "MW"
+

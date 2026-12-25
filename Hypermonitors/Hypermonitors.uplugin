@@ -1,0 +1,27 @@
+{
+  "FileVersion": 3,
+  "Version": 0,
+  "VersionName": "0.1.0",
+  "SemVersion": "0.1.0",
+  "FriendlyName": "Hypermonitors",
+  "Description": "Monitors and sensors for belts, pipes, machines and power, and screens that list them all: names, networks, alarms, totals and history.",
+  "CreatedBy": "josh-tf",
+  "CreatedByURL": "https://github.com/josh-tf",
+  "DocsURL": "https://github.com/josh-tf/hypermonitors",
+  "SupportURL": "https://github.com/josh-tf/hypermonitors/issues",
+  "Category": "Logistics",
+  "CanContainContent": true,
+  "EnabledByDefault": true,
+  "IsBetaVersion": true,
+  "GameVersion": ">=520140",
+  "AcceptsAnyRemoteVersion": false,
+  "Modules": [
+    { "Name": "Hypermonitors", "Type": "Runtime", "LoadingPhase": "PostDefault" }
+  ],
+  "LocalizationTargets": [
+    { "Name": "Hypermonitors", "LoadingPolicy": "Always", "ConfigGenerationPolicy": "Never" }
+  ],
+  "Plugins": [
+    { "Name": "SML", "Enabled": true, "SemVersion": "^3.12.1" }
+  ]
+}

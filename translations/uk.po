@@ -1,0 +1,567 @@
+# Hypermonitors Ukrainian translation.
+# 
+msgid ""
+msgstr ""
+"Project-Id-Version: Hypermonitors\n"
+"Language-Team: \n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: HypermonitorsHologram.cpp
+msgctxt "Hypermonitors,AimAtSurface"
+msgid "Aim at a wall, the side of a building or a floor"
+msgstr "Наведіть на стіну, бічну сторону споруди або підлогу"
+
+#: HypermonitorsHologram.cpp
+msgctxt "Hypermonitors,AimAtTarget"
+msgid "Aim at a belt, pipe, machine, storage or power pole"
+msgstr "Наведіть на стрічку, трубу, машину, контейнер або електростовп"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingLargeScreen"
+msgid "Large Monitor Screen"
+msgstr "Великий екран моніторингу"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingMonitor"
+msgid "Inline Monitor"
+msgstr "Вбудований монітор"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingMonitorDescription"
+msgid "Reads the belt, pipe, machine, storage or power pole it is on, and shows it on its own display. Screens list it too."
+msgstr "Знімає показання зі стрічки, труби, машини, контейнера або електростовпа, на якому встановлений, і виводить їх на власний дисплей. Екрани моніторингу теж їх показують."
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingScreen"
+msgid "Monitor Screen"
+msgstr "Екран моніторингу"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingScreenDescription"
+msgid "Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor."
+msgstr "Показує монітори й датчики мережі або лише вибрані вами. Ставиться на стіну або підлогу."
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingSensor"
+msgid "Sensor"
+msgstr "Датчик"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingSensorDescription"
+msgid "Reads the belt, pipe, machine, storage or power pole it is on. Its light shows how it is doing, and screens list it."
+msgstr "Знімає показання зі стрічки, труби, машини, контейнера або електростовпа, на якому встановлений. Індикатор повідомляє про стан, а показання видно на екранах моніторингу."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ConfigDescription"
+msgid "Your own game's preferences; they change nothing for other players."
+msgstr "Налаштування лише для вашої гри; на інших гравців вони не впливають."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ConfigName"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTab"
+msgid "Hyper"
+msgstr "Hyper"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTabName"
+msgid "Show in the Hyper build menu tab"
+msgstr "Показувати на вкладці Hyper у меню будівництва"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTabTip"
+msgid "Off: monitors, sensors and screens sit in the Logistics tab, just after the game's own belt monitor.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
+msgstr "Вимк.: монітори, датчики й екрани розташовані на вкладці «Логістика», одразу після стандартного монітора пропускної спроможності конвеєрної стрічки.\n\nУвімк.: вони переходять на окрему вкладку Hyper, спільну з іншими модами Hyper, якщо їх установлено."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchFlow"
+msgid "Flow Monitoring"
+msgstr "Моніторинг потоків"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchFlowInfo"
+msgid "Unlocks the Inline Monitor and the Sensor, which read belts, pipes, machines, storage and power."
+msgstr "Розблоковує вбудований монітор і датчик, які стежать за стрічками, трубами, машинами, запасами та електроенергією."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchScreens"
+msgid "Monitor Screens"
+msgstr "Екрани моніторингу"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchScreensInfo"
+msgid "Unlocks two sizes of screen that list your monitors and sensors."
+msgstr "Розблоковує екрани двох розмірів, на яких зібрано всі ваші монітори й датчики."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTree"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTreeAfter"
+msgid "Monitors for belts, pipes, machines and power, and screens that list them all."
+msgstr "Монітори для стрічок, труб, машин і електромережі, а також екрани, на яких усе це зібрано."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTreeBefore"
+msgid "See what your factory is doing."
+msgstr "Дізнайтеся, що відбувається на вашому заводі."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,Section"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusIdle"
+msgid "Idle"
+msgstr "Простоює"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoPower"
+msgid "No power"
+msgstr "Немає живлення"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoTarget"
+msgid "Nothing attached"
+msgstr "Ні до чого не прикріплено"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusPaused"
+msgid "Paused"
+msgstr "Пауза"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusRunning"
+msgid "Running"
+msgstr "Працює"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextAmount"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextBatteries"
+msgid "Power storage"
+msgstr "Накопичувачі"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextCharging"
+msgid "charging at {0}"
+msgstr "заряджання: {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextConsumers"
+msgid "Power used"
+msgstr "Споживання енергії"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextContent"
+msgid "{0} / {1}"
+msgstr "{0} / {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextContentUnit"
+msgid "{0} / {1} {2}"
+msgstr "{0} / {1} {2}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextCoupons"
+msgid "{0} coupons/min"
+msgstr "{0} купонів/хв"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextDays"
+msgid "{0} days"
+msgstr "{0} дн."
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextDischarging"
+msgid "giving {0}"
+msgstr "віддача: {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextEfficiency"
+msgid "{0} efficiency"
+msgstr "ефективність {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextEmptyIn"
+msgid "empty in {0}"
+msgstr "спорожніє через {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextFill"
+msgid "{0} full"
+msgstr "заповнення {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextFullIn"
+msgid "full in {0}"
+msgstr "заповниться через {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGaining"
+msgid "+{0}/min"
+msgstr "+{0}/хв"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGenerators"
+msgid "Generators"
+msgstr "Електростанції"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGrid"
+msgid "Power grid"
+msgstr "Електромережа"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextHours"
+msgid "{0} h"
+msgstr "{0} год"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextItemAtBuilding"
+msgid "{0}, {1}"
+msgstr "{0}, {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextItemCount"
+msgid "{0} {0}|plural(one=item,other=items)"
+msgstr "{0} {0}|plural(one=предмет,few=предмети,many=предметів,other=предмета)"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextLosing"
+msgid "-{0}/min"
+msgstr "-{0}/хв"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMade"
+msgid "{0} made"
+msgstr "{0}: виробництво"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMainNetwork"
+msgid "Main"
+msgstr "Основна"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMegawatts"
+msgid "{0} MW"
+msgstr "{0} МВт"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMinutes"
+msgid "{0} min"
+msgstr "{0} хв"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMixed"
+msgid "Mixed items"
+msgstr "Різні предмети"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextNoItem"
+msgid "No item"
+msgstr "Немає предмета"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextPoints"
+msgid "{0} points/min"
+msgstr "{0} очок/хв"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextProduced"
+msgid "{0} produced"
+msgstr "виробляється {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextSensor"
+msgid "Sensor"
+msgstr "Датчик"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextSunk"
+msgid "{0} sunk"
+msgstr "{0} (утилізовано)"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmAbove"
+msgid "ALARM ABOVE"
+msgstr "ТРИВОГА, ЯКЩО ВИЩЕ"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmBelow"
+msgid "ALARM BELOW"
+msgstr "ТРИВОГА, ЯКЩО НИЖЧЕ"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmLines"
+msgid "Red lines: the alarms"
+msgstr "Червоні лінії — пороги тривоги"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmOff"
+msgid "Off"
+msgstr "Вимк."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiAlarms"
+msgid "{0} in alarm"
+msgstr "Тривог: {0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmsCross"
+msgid "This has to be higher than the alarm below, or the sensor is always in alarm."
+msgstr "Це значення має бути більшим за нижній поріг, інакше тривога не припиниться."
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiAllNetworks"
+msgid "All networks"
+msgstr "Усі мережі"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBelowZero"
+msgid "Nothing reads below 0. Type 1 to be warned when it stops or runs empty."
+msgstr "Показання не бувають нижчими за 0. Введіть 1, щоб отримати тривогу, коли все зупиниться або спорожніє."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiCancel"
+msgid "Cancel"
+msgstr "Скасувати"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiDown"
+msgid "Down"
+msgstr "Униз"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmpty"
+msgid "No sensors on this network yet. Build a sensor and set its network to {0}."
+msgstr "У цій мережі ще немає датчиків. Збудуйте датчик і вкажіть для нього мережу «{0}»."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyAll"
+msgid "No sensors yet. Build a sensor on a belt, pipe or machine and it shows up here."
+msgstr "Датчиків ще немає. Збудуйте датчик на стрічці, трубі або машині, і він з’явиться тут."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyMain"
+msgid "No sensors on this network yet. Build a sensor on a belt, pipe or machine and it shows up here."
+msgstr "У цій мережі ще немає датчиків. Збудуйте датчик на стрічці, трубі або машині, і він з’явиться тут."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiHighest"
+msgid "Highest: {0}"
+msgstr "Максимум: {0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiKeys"
+msgid "{0} or Esc closes without saving"
+msgstr "{0} або Esc — закрити без збереження"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayout"
+msgid "LAYOUT"
+msgstr "РОЗТАШУВАННЯ"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutAuto"
+msgid "Automatic"
+msgstr "Автоматично"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutOne"
+msgid "One column"
+msgstr "Один стовпець"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutTiles"
+msgid "Tiles"
+msgstr "Плитка"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutTwo"
+msgid "Two columns"
+msgstr "Два стовпці"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLoading"
+msgid "Loading the sensors..."
+msgstr "Завантаження датчиків..."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLowest"
+msgid "Lowest: {0}"
+msgstr "Мінімум: {0}"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiMoreTotals"
+msgid "+{0} more"
+msgstr "і ще {0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiName"
+msgid "NAME"
+msgstr "НАЗВА"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNetwork"
+msgid "NETWORK"
+msgstr "МЕРЕЖА"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoHistory"
+msgid "The graph fills in as time passes."
+msgstr "Графік заповниться із часом."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoMatch"
+msgid "No sensors here. Try another network or search."
+msgstr "Тут немає датчиків. Виберіть іншу мережу або змініть запит."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoSensors"
+msgid "No sensors yet. Build one on a belt, pipe or machine."
+msgstr "Датчиків ще немає. Збудуйте датчик на стрічці, трубі або машині."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNotANumber"
+msgid "Type a number from 0 up, or leave it blank for no alarm."
+msgstr "Введіть число від 0 або залиште поле порожнім, щоб вимкнути тривогу."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNow"
+msgid "Now"
+msgstr "Зараз"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiOptionAlarms"
+msgid "Alarms first"
+msgstr "Спочатку тривоги"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiOptionTotals"
+msgid "Totals at the bottom"
+msgstr "Підсумки внизу"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiPage"
+msgid "{0}/{1}"
+msgstr "{0}/{1}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickMost"
+msgid "A screen shows at most {0} sensors. Pick the ones you want, or use more networks and screens."
+msgstr "Датчиків на одному екрані може бути не більше ніж {0}. Виберіть потрібні або використайте більше мереж та екранів."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickNone"
+msgid "Nothing picked: the screen shows all the sensors of its network. Click sensors to show only those."
+msgstr "Нічого не вибрано: екран показує всі датчики своєї мережі. Щоб показати лише потрібні, клацніть їх."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickSome"
+msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors), in this order."
+msgstr "Екран показує лише {0} {0}|plural(one=вибраний датчик,few=вибрані датчики,many=вибраних датчиків,other=вибраного датчика) у цьому порядку."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSave"
+msgid "Save"
+msgstr "Зберегти"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSearch"
+msgid "Search sensors"
+msgstr "Пошук датчиків"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSensorHint"
+msgid "Screens list the sensors of their network. In alarm, the sensor and its rows turn red. Leave an alarm blank to turn it off."
+msgstr "Екрани показують датчики своєї мережі. Під час тривоги датчик і його рядки стають червоними. Щоб вимкнути тривогу, залиште поле порожнім."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiShareOf"
+msgid "{0} of {1}"
+msgstr "{0} від {1}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiShows"
+msgid "SHOWS THE SENSORS OF"
+msgstr "ПОКАЗУВАТИ ДАТЧИКИ З МЕРЕЖІ"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiTenMinutesAgo"
+msgid "10 minutes ago"
+msgstr "10 хвилин тому"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiTitle"
+msgid "TITLE"
+msgstr "ЗАГОЛОВОК"
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiTooHigh"
+msgid "TOO HIGH"
+msgstr "ВИЩЕ НОРМИ"
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiTooLow"
+msgid "TOO LOW"
+msgstr "НИЖЧЕ НОРМИ"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiTotals"
+msgid "TOTALS"
+msgstr "УСЬОГО"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiUp"
+msgid "Up"
+msgstr "Угору"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiWithUnit"
+msgid "{0} ({1})"
+msgstr "{0} ({1})"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitEnergy"
+msgid "MWh"
+msgstr "МВт·год"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitFluid"
+msgid "m³"
+msgstr "м³"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitFluidRate"
+msgid "m³/min"
+msgstr "м³/хв"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitItemRate"
+msgid "items/min"
+msgstr "шт./хв"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitItems"
+msgid "items"
+msgstr "шт."
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitPower"
+msgid "MW"
+msgstr "МВт"
+

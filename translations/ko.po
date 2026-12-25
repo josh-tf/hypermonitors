@@ -1,0 +1,567 @@
+# Hypermonitors Korean translation.
+# 
+msgid ""
+msgstr ""
+"Project-Id-Version: Hypermonitors\n"
+"Language-Team: \n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: HypermonitorsHologram.cpp
+msgctxt "Hypermonitors,AimAtSurface"
+msgid "Aim at a wall, the side of a building or a floor"
+msgstr "벽, 건물 옆면 또는 바닥을 조준하세요"
+
+#: HypermonitorsHologram.cpp
+msgctxt "Hypermonitors,AimAtTarget"
+msgid "Aim at a belt, pipe, machine, storage or power pole"
+msgstr "벨트, 파이프, 기계, 저장 컨테이너 또는 전신주를 조준하세요"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingLargeScreen"
+msgid "Large Monitor Screen"
+msgstr "대형 모니터링 스크린"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingMonitor"
+msgid "Inline Monitor"
+msgstr "인라인 모니터"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingMonitorDescription"
+msgid "Reads the belt, pipe, machine, storage or power pole it is on, and shows it on its own display. Screens list it too."
+msgstr "설치된 벨트, 파이프, 기계, 저장 컨테이너 또는 전신주의 상태를 측정해 자체 디스플레이에 표시합니다. 모니터링 스크린에도 표시됩니다."
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingScreen"
+msgid "Monitor Screen"
+msgstr "모니터링 스크린"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingScreenDescription"
+msgid "Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor."
+msgstr "네트워크의 모니터와 센서 전체 또는 직접 선택한 것만 표시합니다. 벽이나 바닥에 설치할 수 있습니다."
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingSensor"
+msgid "Sensor"
+msgstr "센서"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingSensorDescription"
+msgid "Reads the belt, pipe, machine, storage or power pole it is on. Its light shows how it is doing, and screens list it."
+msgstr "설치된 벨트, 파이프, 기계, 저장 컨테이너 또는 전신주의 상태를 측정합니다. 표시등으로 상태를 알려 주며, 측정값은 모니터링 스크린에 표시됩니다."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ConfigDescription"
+msgid "Your own game's preferences; they change nothing for other players."
+msgstr "내 게임에만 적용되는 설정으로, 다른 플레이어에게는 영향을 주지 않습니다."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ConfigName"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTab"
+msgid "Hyper"
+msgstr "Hyper"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTabName"
+msgid "Show in the Hyper build menu tab"
+msgstr "건설 메뉴의 Hyper 탭에 표시"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTabTip"
+msgid "Off: monitors, sensors and screens sit in the Logistics tab, just after the game's own belt monitor.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
+msgstr "꺼짐: 모니터, 센서, 스크린이 물류 탭에서 게임의 기본 컨베이어 처리량 모니터 바로 뒤에 표시됩니다.\n\n켜짐: 전용 Hyper 탭으로 이동합니다. 다른 Hyper 모드가 설치되어 있으면 이 탭을 함께 사용합니다."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchFlow"
+msgid "Flow Monitoring"
+msgstr "흐름 모니터링"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchFlowInfo"
+msgid "Unlocks the Inline Monitor and the Sensor, which read belts, pipes, machines, storage and power."
+msgstr "인라인 모니터와 센서 해금: 벨트, 파이프, 기계, 저장량, 전력을 측정합니다."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchScreens"
+msgid "Monitor Screens"
+msgstr "모니터링 스크린"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchScreensInfo"
+msgid "Unlocks two sizes of screen that list your monitors and sensors."
+msgstr "모니터와 센서를 한데 모아 보여 주는 두 가지 크기의 스크린을 해금합니다."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTree"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTreeAfter"
+msgid "Monitors for belts, pipes, machines and power, and screens that list them all."
+msgstr "벨트, 파이프, 기계, 전력을 측정하는 모니터와 이를 한곳에 모아 보여 주는 스크린입니다."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTreeBefore"
+msgid "See what your factory is doing."
+msgstr "공장이 어떻게 돌아가고 있는지 확인하세요."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,Section"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusIdle"
+msgid "Idle"
+msgstr "대기 중"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoPower"
+msgid "No power"
+msgstr "전력 없음"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoTarget"
+msgid "Nothing attached"
+msgstr "부착된 대상 없음"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusPaused"
+msgid "Paused"
+msgstr "일시 정지됨"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusRunning"
+msgid "Running"
+msgstr "가동 중"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextAmount"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextBatteries"
+msgid "Power storage"
+msgstr "전력 저장고"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextCharging"
+msgid "charging at {0}"
+msgstr "{0}로 충전 중"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextConsumers"
+msgid "Power used"
+msgstr "전력 소비량"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextContent"
+msgid "{0} / {1}"
+msgstr "{0} / {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextContentUnit"
+msgid "{0} / {1} {2}"
+msgstr "{0} / {1} {2}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextCoupons"
+msgid "{0} coupons/min"
+msgstr "쿠폰 {0}/분"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextDays"
+msgid "{0} days"
+msgstr "{0}일"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextDischarging"
+msgid "giving {0}"
+msgstr "{0} 방출 중"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextEfficiency"
+msgid "{0} efficiency"
+msgstr "효율 {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextEmptyIn"
+msgid "empty in {0}"
+msgstr "{0} 후 바닥남"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextFill"
+msgid "{0} full"
+msgstr "{0} 참"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextFullIn"
+msgid "full in {0}"
+msgstr "{0} 후 가득 참"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGaining"
+msgid "+{0}/min"
+msgstr "+{0}/분"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGenerators"
+msgid "Generators"
+msgstr "발전기"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGrid"
+msgid "Power grid"
+msgstr "전력망"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextHours"
+msgid "{0} h"
+msgstr "{0}시간"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextItemAtBuilding"
+msgid "{0}, {1}"
+msgstr "{0}, {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextItemCount"
+msgid "{0} {0}|plural(one=item,other=items)"
+msgstr "{0}개"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextLosing"
+msgid "-{0}/min"
+msgstr "-{0}/분"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMade"
+msgid "{0} made"
+msgstr "{0} 생산량"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMainNetwork"
+msgid "Main"
+msgstr "기본"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMegawatts"
+msgid "{0} MW"
+msgstr "{0} MW"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMinutes"
+msgid "{0} min"
+msgstr "{0}분"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMixed"
+msgid "Mixed items"
+msgstr "여러 아이템"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextNoItem"
+msgid "No item"
+msgstr "아이템 없음"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextPoints"
+msgid "{0} points/min"
+msgstr "{0} 포인트/분"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextProduced"
+msgid "{0} produced"
+msgstr "{0} 생산 중"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextSensor"
+msgid "Sensor"
+msgstr "센서"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextSunk"
+msgid "{0} sunk"
+msgstr "{0} (싱크 투입)"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmAbove"
+msgid "ALARM ABOVE"
+msgstr "경보 상한"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmBelow"
+msgid "ALARM BELOW"
+msgstr "경보 하한"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmLines"
+msgid "Red lines: the alarms"
+msgstr "빨간 선: 경보 기준"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmOff"
+msgid "Off"
+msgstr "꺼짐"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiAlarms"
+msgid "{0} in alarm"
+msgstr "경보 {0}개"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmsCross"
+msgid "This has to be higher than the alarm below, or the sensor is always in alarm."
+msgstr "경보 하한보다 높아야 합니다. 그렇지 않으면 센서가 항상 경보 상태가 됩니다."
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiAllNetworks"
+msgid "All networks"
+msgstr "모든 네트워크"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBelowZero"
+msgid "Nothing reads below 0. Type 1 to be warned when it stops or runs empty."
+msgstr "측정값은 0보다 낮아지지 않습니다. 멈추거나 바닥났을 때 경보를 받으려면 1을 입력하세요."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiCancel"
+msgid "Cancel"
+msgstr "취소"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiDown"
+msgid "Down"
+msgstr "아래로"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmpty"
+msgid "No sensors on this network yet. Build a sensor and set its network to {0}."
+msgstr "이 네트워크에는 아직 센서가 없습니다. 센서를 건설하고 네트워크를 '{0}'(으)로 설정하세요."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyAll"
+msgid "No sensors yet. Build a sensor on a belt, pipe or machine and it shows up here."
+msgstr "아직 센서가 없습니다. 벨트, 파이프 또는 기계에 센서를 건설하면 여기에 표시됩니다."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyMain"
+msgid "No sensors on this network yet. Build a sensor on a belt, pipe or machine and it shows up here."
+msgstr "이 네트워크에는 아직 센서가 없습니다. 벨트, 파이프 또는 기계에 센서를 건설하면 여기에 표시됩니다."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiHighest"
+msgid "Highest: {0}"
+msgstr "최고: {0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiKeys"
+msgid "{0} or Esc closes without saving"
+msgstr "{0} 또는 Esc로 저장하지 않고 닫기"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayout"
+msgid "LAYOUT"
+msgstr "레이아웃"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutAuto"
+msgid "Automatic"
+msgstr "자동"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutOne"
+msgid "One column"
+msgstr "한 열"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutTiles"
+msgid "Tiles"
+msgstr "타일"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutTwo"
+msgid "Two columns"
+msgstr "두 열"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLoading"
+msgid "Loading the sensors..."
+msgstr "센서 불러오는 중..."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLowest"
+msgid "Lowest: {0}"
+msgstr "최저: {0}"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiMoreTotals"
+msgid "+{0} more"
+msgstr "외 {0}개"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiName"
+msgid "NAME"
+msgstr "이름"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNetwork"
+msgid "NETWORK"
+msgstr "네트워크"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoHistory"
+msgid "The graph fills in as time passes."
+msgstr "시간이 지나면 그래프가 채워집니다."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoMatch"
+msgid "No sensors here. Try another network or search."
+msgstr "해당하는 센서가 없습니다. 다른 네트워크를 선택하거나 검색어를 바꿔 보세요."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoSensors"
+msgid "No sensors yet. Build one on a belt, pipe or machine."
+msgstr "아직 센서가 없습니다. 벨트, 파이프 또는 기계에 건설하세요."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNotANumber"
+msgid "Type a number from 0 up, or leave it blank for no alarm."
+msgstr "0 이상의 숫자를 입력하거나, 경보를 끄려면 비워 두세요."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNow"
+msgid "Now"
+msgstr "현재"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiOptionAlarms"
+msgid "Alarms first"
+msgstr "경보 먼저 표시"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiOptionTotals"
+msgid "Totals at the bottom"
+msgstr "합계를 아래에 표시"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiPage"
+msgid "{0}/{1}"
+msgstr "{0}/{1}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickMost"
+msgid "A screen shows at most {0} sensors. Pick the ones you want, or use more networks and screens."
+msgstr "스크린 하나에 센서를 최대 {0}개까지 표시할 수 있습니다. 원하는 센서를 선택하거나 네트워크와 스크린을 늘리세요."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickNone"
+msgid "Nothing picked: the screen shows all the sensors of its network. Click sensors to show only those."
+msgstr "선택한 센서 없음: 네트워크의 모든 센서를 표시합니다. 일부만 표시하려면 해당 센서를 클릭하세요."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickSome"
+msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors), in this order."
+msgstr "선택한 센서 {0}개만 이 순서대로 표시합니다."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSave"
+msgid "Save"
+msgstr "저장"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSearch"
+msgid "Search sensors"
+msgstr "센서 검색"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSensorHint"
+msgid "Screens list the sensors of their network. In alarm, the sensor and its rows turn red. Leave an alarm blank to turn it off."
+msgstr "스크린은 해당 네트워크의 센서를 표시합니다. 경보가 발생하면 센서와 스크린의 해당 줄이 빨간색으로 바뀝니다. 경보를 끄려면 칸을 비워 두세요."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiShareOf"
+msgid "{0} of {1}"
+msgstr "{1}의 {0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiShows"
+msgid "SHOWS THE SENSORS OF"
+msgstr "센서를 표시할 네트워크"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiTenMinutesAgo"
+msgid "10 minutes ago"
+msgstr "10분 전"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiTitle"
+msgid "TITLE"
+msgstr "제목"
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiTooHigh"
+msgid "TOO HIGH"
+msgstr "너무 높음"
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiTooLow"
+msgid "TOO LOW"
+msgstr "너무 낮음"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiTotals"
+msgid "TOTALS"
+msgstr "합계"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiUp"
+msgid "Up"
+msgstr "위로"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiWithUnit"
+msgid "{0} ({1})"
+msgstr "{0} ({1})"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitEnergy"
+msgid "MWh"
+msgstr "MWh"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitFluid"
+msgid "m³"
+msgstr "m³"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitFluidRate"
+msgid "m³/min"
+msgstr "m³/분"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitItemRate"
+msgid "items/min"
+msgstr "개/분"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitItems"
+msgid "items"
+msgstr "개"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitPower"
+msgid "MW"
+msgstr "MW"
+

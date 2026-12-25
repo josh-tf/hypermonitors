@@ -1,0 +1,687 @@
+// In-game checks, compiled only into scripts/self-test.sh builds (HYPERMONITORS_SELFTEST=1). On a fresh dedicated server with nobody
+// on it, 20 s after the world starts: builds belts, a pipe, machines and a small power grid high over the map, feeds them for a few
+// minutes and checks what sensors and screens read. Ends with "SELFTEST done: N passed, M failed". Save then and load it: the next
+// run finds its sensors, checks what the save kept, and ends the same way. The game must not pause (FG.DSAutoPause False). Never ship it.
+#include "Buildables/FGBuildableConveyorBelt.h"
+#include "Buildables/FGBuildableGeneratorFuel.h"
+#include "Buildables/FGBuildableManufacturer.h"
+#include "Buildables/FGBuildablePipeline.h"
+#include "Buildables/FGBuildablePowerPole.h"
+#include "Buildables/FGBuildableResourceSink.h"
+#include "Buildables/FGBuildableStorage.h"
+#include "FGBlueprintSubsystem.h"
+#include "FGBuildableSubsystem.h"
+#include "FGDismantleInterface.h"
+#include "FGFactoryConnectionComponent.h"
+#include "FGGameState.h"
+#include "FGInventoryComponent.h"
+#include "FGPipeConnectionComponent.h"
+#include "FGPipeSubsystem.h"
+#include "FGPowerCircuit.h"
+#include "FGPowerConnectionComponent.h"
+#include "FGRecipe.h"
+#include "HypermonitorsHologram.h"
+#include "HypermonitorsStyle.h"
+#include "Misc/Paths.h"
+#include "Resources/FGItemDescriptor.h"
+#include <limits>
+
+struct FHypermonitorsSelfTest
+{
+    AHypermonitorsSubsystem *Mod;
+    UWorld *World = Mod->GetWorld();
+    const FVector Base = FVector(0., 0., 60000.);
+    UClass *Plate = Load<UFGItemDescriptor>(TEXT("Resource/Parts/IronPlate/Desc_IronPlate"));
+    UClass *Box = Factory(TEXT("StorageContainerMk1/Build_StorageContainerMk1"));
+    int32 Passes = 0, Failures = 0;
+
+    AFGBuildableStorage *SlowSource = nullptr, *FastSource = nullptr, *FastSink = nullptr;
+    AFGBuildableConveyorBelt *Fast = nullptr;
+    AFGBuildableManufacturer *Smelter = nullptr, *Packager = nullptr, *Unpowered = nullptr;
+    AFGBuildableGeneratorFuel *Burner = nullptr;
+    AFGBuildablePowerPole *Pole = nullptr;
+    AHypermonitorsSensor *OnSlow = nullptr, *OnFast = nullptr, *OnIngots = nullptr, *OnSmelter = nullptr, *OnPipe = nullptr, *OnTank = nullptr;
+    TArray<AFGBuildable *> Machines; // one of each, only to put monitors on
+    AHypermonitorsSensor *OnBox = nullptr, *OnBurner = nullptr, *OnPole = nullptr, *OnUnpowered = nullptr;
+    float FluidWanted = 0.f;
+    TArray<AFGBuildableGeneratorFuel *> SinkBurners;
+    AFGBuildableStorage *SinkSource = nullptr;
+    AFGBuildable *Sink = nullptr;
+    AFGBuildableConveyorBelt *SinkBelt = nullptr;
+    AHypermonitorsSensor *OnSink = nullptr;
+
+    template <class T> static UClass *Load(const TCHAR *Path)
+    {
+        const FString Name = FPaths::GetBaseFilename(Path);
+        return LoadClass<T>(nullptr, *FString::Printf(TEXT("/Game/FactoryGame/%s.%s_C"), Path, *Name));
+    }
+    static UClass *Factory(const TCHAR *Path) { return Load<AFGBuildable>(*(FString(TEXT("Buildable/Factory/")) + Path)); }
+
+    bool Check(bool bPass, const FString &What)
+    {
+        ++(bPass ? Passes : Failures);
+        UE_LOG(LogHypermonitors, Display, TEXT("SELFTEST %s %s"), bPass ? TEXT("pass") : TEXT("FAIL"), *What);
+        return bPass;
+    }
+    void Near(const AHypermonitorsSensor *Sensor, EHypermonitorsKind Kind, float Want, float Within, const TCHAR *What)
+    {
+        const FHypermonitorsReading &R = Sensor->GetReading();
+        Check(R.Kind == Kind && Want > 0.f && FMath::Abs(R.Value - Want) <= Want * Within,
+              FString::Printf(TEXT("%s reads %.2f of %.2f, extra %.2f, status %d, item %s; want %.2f within %.0f%%"), What, R.Value, R.Max, R.Extra, int32(R.Status),
+                              *GetNameSafe(*R.Item), Want, Within * 100.f));
+    }
+    void Later(float Seconds, TFunction<void()> Then)
+    {
+        FTimerHandle Timer;
+        Mod->GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(Mod, MoveTemp(Then)), Seconds, false);
+    }
+    void Finish() { UE_LOG(LogHypermonitors, Display, TEXT("SELFTEST done: %d passed, %d failed"), Passes, Failures); }
+
+    // --- Building ---
+    template <class T> T *Build(UClass *Class, const FVector &At, TFunctionRef<void(T *)> Before = [](T *) {})
+    {
+        const FTransform Where(FRotator::ZeroRotator, At);
+        auto *Out = Class ? Cast<T>(AFGBuildableSubsystem::Get(World)->BeginSpawnBuildable(Class, Where)) : nullptr;
+        if (!Out)
+        {
+            UE_LOG(LogHypermonitors, Error, TEXT("SELFTEST could not build %s"), *GetNameSafe(Class));
+            return nullptr;
+        }
+        Before(Out);
+        Out->FinishSpawning(Where);
+        return Out;
+    }
+    AHypermonitorsSensor *Sense(AFGBuildable *Target, const FVector &At, EHypermonitorsMount How = EHypermonitorsMount::Stand, UClass *Class = AHypermonitorsSensor::StaticClass())
+    {
+        return Build<AHypermonitorsSensor>(Class, At, [&](AHypermonitorsSensor *Sensor) { Sensor->Attach(Target, How); });
+    }
+    static UFGFactoryConnectionComponent *Port(AActor *Of, EFactoryConnectionDirection Way)
+    {
+        TInlineComponentArray<UFGFactoryConnectionComponent *> Ports(Of);
+        for (UFGFactoryConnectionComponent *Each : Ports)
+            if (Each->GetDirection() == Way && !Each->IsConnected())
+                return Each;
+        return nullptr;
+    }
+    AFGBuildableConveyorBelt *Belt(UClass *Class, AActor *From, AActor *To)
+    {
+        UFGFactoryConnectionComponent *Out = Port(From, EFactoryConnectionDirection::FCD_OUTPUT), *In = Port(To, EFactoryConnectionDirection::FCD_INPUT);
+        if (!Out || !In)
+            return nullptr;
+        const FVector Along = In->GetComponentLocation() - Out->GetComponentLocation();
+        return Build<AFGBuildableConveyorBelt>(Class, Out->GetComponentLocation(), [&](AFGBuildableConveyorBelt *New) {
+            *New->GetMutableSplinePointData() = {FSplinePointData(FVector::ZeroVector, Along), FSplinePointData(Along, Along)};
+            New->GetConnection0()->SetDirection(EFactoryConnectionDirection::FCD_INPUT);
+            New->GetConnection1()->SetDirection(EFactoryConnectionDirection::FCD_OUTPUT);
+            New->GetConnection0()->SetConnection(Out);
+            New->GetConnection1()->SetConnection(In);
+        });
+    }
+    static FVector Middle(const AFGBuildableConveyorBelt *Of) { return (Of->GetConnection0()->GetComponentLocation() + Of->GetConnection1()->GetComponentLocation()) / 2.; }
+    static void Fill(UFGInventoryComponent *Into, UClass *Item, int32 Count)
+    {
+        if (const int32 Has = Into->GetNumItems(Item); Item && Has < Count)
+            Into->AddStack(FInventoryStack(Count - Has, Item), true);
+    }
+    static bool Join(AActor *A, AActor *To)
+    {
+        auto *Mine = A ? A->FindComponentByClass<UFGPowerConnectionComponent>() : nullptr;
+        auto *Theirs = To ? To->FindComponentByClass<UFGPowerConnectionComponent>() : nullptr;
+        if (!Mine || !Theirs)
+            return false;
+        Mine->SetIsHidden(true);
+        Mine->AddHiddenConnection(Theirs);
+        return true;
+    }
+    /** Ingredients in by hand and solid products out by hand, each second; a fluid leaves by its pipe and ingots by their belt. */
+    static void Tend(AFGBuildableManufacturer *Machine, bool bEmptySolids)
+    {
+        if (!IsValid(Machine) || !Machine->GetCurrentRecipe())
+            return;
+        for (const FItemAmount &Each : UFGRecipe::GetIngredients(Machine, Machine->GetCurrentRecipe()))
+            Fill(Machine->GetInputInventory(), Each.ItemClass, 50);
+        if (bEmptySolids)
+            for (const FItemAmount &Each : UFGRecipe::GetProducts(Machine->GetCurrentRecipe()))
+                if (UFGItemDescriptor::GetForm(Each.ItemClass) == EResourceForm::RF_SOLID)
+                    if (const int32 Made = Machine->GetOutputInventory()->GetNumItems(Each.ItemClass))
+                        Machine->GetOutputInventory()->Remove(Each.ItemClass, Made);
+    }
+    void Feed()
+    {
+        Tend(Smelter, false);
+        Tend(Packager, true);
+        for (AFGBuildableGeneratorFuel *Each : SinkBurners)
+            if (const auto Fuels = Each->GetDefaultFuelClasses(); Fuels.Num())
+                Fill(Each->GetFuelInventory(), Fuels[0].LoadSynchronous(), 50);
+        if (Burner)
+            if (const auto Fuels = Burner->GetDefaultFuelClasses(); Fuels.Num())
+                Fill(Burner->GetFuelInventory(), Fuels[0].LoadSynchronous(), 50);
+    }
+
+    bool BuildAll()
+    {
+        const auto At = [this](double X, double Y) { return Base + FVector(X, Y, 0.); };
+        // Containers keep their belts full, so these run at belt speed: 60 and 270 a minute.
+        SlowSource = Build<AFGBuildableStorage>(Box, At(0, 0));
+        FastSource = Build<AFGBuildableStorage>(Box, At(0, 3000));
+        auto *SlowSink = Build<AFGBuildableStorage>(Box, At(3000, 0));
+        FastSink = Build<AFGBuildableStorage>(Box, At(3000, 3000));
+        // 30 ingots a minute, on power of its own.
+        Smelter = Build<AFGBuildableManufacturer>(Factory(TEXT("SmelterMk1/Build_SmelterMk1")), At(0, 6000));
+        auto *IngotSink = Build<AFGBuildableStorage>(Box, At(3000, 6000));
+        // A packager that unpacks makes a fluid from items: into a pipe and a tank.
+        Packager = Build<AFGBuildableManufacturer>(Factory(TEXT("Packager/Build_Packager")), At(0, 9000));
+        auto *Tank = Build<AFGBuildableFactory>(Factory(TEXT("IndustrialFluidContainer/Build_IndustrialTank")), At(2500, 9000));
+        Unpowered = Build<AFGBuildableManufacturer>(Factory(TEXT("ConstructorMk1/Build_ConstructorMk1")), At(0, 12000));
+        Burner = Build<AFGBuildableGeneratorFuel>(Factory(TEXT("GeneratorBiomass/Build_GeneratorBiomass_Automated")), At(0, 15000));
+        Pole = Build<AFGBuildablePowerPole>(Factory(TEXT("PowerPoleMk1/Build_PowerPoleMk1")), At(3000, 15000));
+        if (!SlowSource || !FastSource || !SlowSink || !FastSink || !Smelter || !IngotSink || !Packager || !Tank || !Unpowered || !Burner || !Pole)
+            return Check(false, TEXT("buildings"));
+        Fill(SlowSource->GetStorageInventory(), Plate, 4800);
+        Fill(FastSource->GetStorageInventory(), Plate, 4800);
+        Smelter->SetRecipe(Load<UFGRecipe>(TEXT("Recipes/Smelter/Recipe_IngotIron")));
+        Packager->SetRecipe(Load<UFGRecipe>(TEXT("Recipes/Packager/Recipe_UnpackageSulfuricAcid")));
+        Unpowered->SetRecipe(Load<UFGRecipe>(TEXT("Recipes/Constructor/Recipe_IronPlate")));
+
+        UClass *Mk1 = Factory(TEXT("ConveyorBeltMk1/Build_ConveyorBeltMk1")), *Mk3 = Factory(TEXT("ConveyorBeltMk3/Build_ConveyorBeltMk3"));
+        AFGBuildableConveyorBelt *Slow = Belt(Mk1, SlowSource, SlowSink), *Ingots = Belt(Mk1, Smelter, IngotSink);
+        Fast = Belt(Mk3, FastSource, FastSink);
+
+        AFGBuildablePipeline *Pipe = nullptr;
+        TInlineComponentArray<UFGPipeConnectionComponent *> Outs(Packager), Ins(Tank);
+        UFGPipeConnectionComponent *const *Out = Outs.FindByPredicate([](const UFGPipeConnectionComponent *Each) { return Each->GetPipeConnectionType() == EPipeConnectionType::PCT_PRODUCER; });
+        if (Out && Ins.Num())
+        {
+            const FVector From = (*Out)->GetComponentLocation(), Along = Ins[0]->GetComponentLocation() - From;
+            Pipe = Build<AFGBuildablePipeline>(Factory(TEXT("Pipeline/Build_Pipeline")), From, [&](AFGBuildablePipeline *New) {
+                *New->GetMutableSplinePointData() = {FSplinePointData(FVector::ZeroVector, Along), FSplinePointData(Along, Along)};
+            });
+        }
+        if (!Check(Slow && Ingots && Fast && Pipe, TEXT("belts and a pipe built")))
+            return false;
+        (*Out)->SetConnection(Pipe->GetPipeConnection0());
+        Pipe->GetPipeConnection1()->SetConnection(Ins[0]);
+        // Joined after they were spawned: one network again.
+        AFGPipeSubsystem *Pipes = AFGPipeSubsystem::Get(World);
+        Pipes->UnregisterFluidIntegrant(Pipe);
+        Pipes->RegisterFluidIntegrant(Pipe);
+
+        for (const TCHAR *Path :
+             {TEXT("SmelterMk1/Build_SmelterMk1"), TEXT("ConstructorMk1/Build_ConstructorMk1"), TEXT("AssemblerMk1/Build_AssemblerMk1"), TEXT("FoundryMk1/Build_FoundryMk1"),
+              TEXT("ManufacturerMk1/Build_ManufacturerMk1"), TEXT("OilRefinery/Build_OilRefinery"), TEXT("Packager/Build_Packager"), TEXT("Blender/Build_Blender"),
+              TEXT("HadronCollider/Build_HadronCollider"), TEXT("Converter/Build_Converter"), TEXT("QuantumEncoder/Build_QuantumEncoder"), TEXT("GeneratorCoal/Build_GeneratorCoal"),
+              TEXT("GeneratorFuel/Build_GeneratorFuel"), TEXT("GeneratorNuclear/Build_GeneratorNuclear"), TEXT("StorageContainerMk1/Build_StorageContainerMk1"),
+              TEXT("StorageContainerMk2/Build_StorageContainerMk2"), TEXT("PowerStorage/Build_PowerStorageMk1"), TEXT("ResourceSink/Build_ResourceSink"),
+              TEXT("IndustrialFluidContainer/Build_IndustrialTank"), TEXT("MinerMk1/Build_MinerMk1"), TEXT("MinerMk2/Build_MinerMk2"), TEXT("OilPump/Build_OilPump"),
+              TEXT("WaterPump/Build_WaterPump")})
+            if (AFGBuildable *Machine = Build<AFGBuildable>(Factory(Path), At(30000., 8000. * Machines.Num())))
+                Machines.Add(Machine);
+
+        World->GetGameState<AFGGameState>()->SetCheatNoPower(false);
+        Check(Join(Smelter, Burner) && Join(Packager, Burner) && Join(Pole, Burner), TEXT("a grid of a burner, two machines and a pole"));
+
+        // A sink on a Mk.3 belt, with power of its own.
+        SinkSource = Build<AFGBuildableStorage>(Box, At(0, 18000));
+        Sink = Build<AFGBuildable>(Factory(TEXT("ResourceSink/Build_ResourceSink")), At(4000, 18000));
+        for (int32 Index = 0; Index < 2; ++Index)
+            if (auto *Each = Build<AFGBuildableGeneratorFuel>(Factory(TEXT("GeneratorBiomass/Build_GeneratorBiomass_Automated")), At(8000, 18000 + 2000 * Index)))
+            {
+                SinkBurners.Add(Each);
+                Join(Sink, Each);
+            }
+        if (!Check(SinkSource && Sink && SinkBurners.Num() == 2, TEXT("a sink")))
+            return false;
+        Fill(SinkSource->GetStorageInventory(), Plate, 4800);
+        SinkBelt = Belt(Mk3, SinkSource, Sink);
+        OnSink = Sense(Sink, Sink->GetActorLocation() + FVector(0., 0., 900.));
+
+        OnSlow = Sense(Slow, Middle(Slow), EHypermonitorsMount::Belt, AHypermonitorsMonitor::StaticClass());
+        OnFast = Sense(Fast, Middle(Fast) + FVector(0., 95., 10.), EHypermonitorsMount::Belt);
+        OnIngots = Sense(Ingots, Middle(Ingots), EHypermonitorsMount::Belt);
+        OnSmelter = Sense(Smelter, Smelter->GetActorLocation() + FVector(0., 0., 200.));
+        OnPipe = Sense(Pipe, Pipe->GetActorLocation() + FVector(0., 0., 78.), EHypermonitorsMount::Pipe);
+        OnTank = Sense(Tank, Tank->GetActorLocation());
+        OnBox = Sense(FastSink, FastSink->GetActorLocation() + FVector(0., 0., 200.));
+        OnBurner = Sense(Burner, Burner->GetActorLocation());
+        OnPole = Sense(Pole, Pole->GetActorLocation());
+        OnUnpowered = Sense(Unpowered, Unpowered->GetActorLocation());
+        for (const FItemAmount &Each : UFGRecipe::GetProducts(Packager->GetCurrentRecipe()))
+            if (UFGItemDescriptor::GetForm(Each.ItemClass) != EResourceForm::RF_SOLID)
+                FluidWanted = Each.Amount * 0.06f / Packager->GetProductionCycleTime();
+        Feed();
+        FTimerHandle Feeding;
+        Mod->GetWorldTimerManager().SetTimer(Feeding, FTimerDelegate::CreateWeakLambda(Mod, [this] { Feed(); }), 1.f, true);
+        return true;
+    }
+
+    // --- Checks ---
+    void Texts()
+    {
+        FHypermonitorsSensorSettings Typed;
+        Typed.Name = TEXT("  Iron\n plates\t ");
+        Typed.Network = FString::ChrN(60, TEXT('n'));
+        Typed.AlarmBelow = std::numeric_limits<float>::quiet_NaN();
+        Typed.AlarmAbove = -5.f;
+        Typed.Clean();
+        Check(Typed.Name.Equals(TEXT("Iron plates")) && Typed.Network.Len() == FHypermonitorsSensorSettings::MaxNetwork && Typed.AlarmBelow == -1.f && Typed.AlarmAbove == -1.f,
+              FString::Printf(TEXT("cleaned: \"%s\", a network of %d, alarms %.1f and %.1f"), *Typed.Name, Typed.Network.Len(), Typed.AlarmBelow, Typed.AlarmAbove));
+        Typed.Name = FString::ChrN(FHypermonitorsSensorSettings::MaxName - 1, TEXT('a')) + TEXT("\xD83D\xDE00");
+        Typed.Clean();
+        Check(Typed.Name.Len() == FHypermonitorsSensorSettings::MaxName - 1, TEXT("a name is not cut in the middle of an emoji"));
+
+        const TPair<const TCHAR *, float> Amounts[] = {{TEXT("1,200"), 1200.f}, {TEXT("1 200"), 1200.f}, {TEXT("0.5"), 0.5f}, {TEXT("0,5"), 0.5f}, {TEXT("0"), 0.f}, {TEXT(""), -1.f}};
+        for (const auto &[Text, Want] : Amounts)
+        {
+            float Got = -2.f;
+            Check(HypermonitorsUi::ParseAmount(Text, Got) && FMath::IsNearlyEqual(Got, Want), FString::Printf(TEXT("typed \"%s\" is %.2f (want %.2f)"), Text, Got, Want));
+        }
+        float Unused = 0.f;
+        Check(!HypermonitorsUi::ParseAmount(TEXT("12a"), Unused) && !HypermonitorsUi::ParseAmount(TEXT("."), Unused), TEXT("typed \"12a\" and \".\" are refused"));
+    }
+
+    void Alarms()
+    {
+        // By hand, so nothing else samples in between: the box holds 100.
+        AHypermonitorsSensor *Sensor = Lister[0];
+        FHypermonitorsSensorSettings Set = Sensor->GetSettings();
+        const auto Next = [Sensor] {
+            Sensor->Sample(0.5f);
+            return Sensor->GetReading().Alarm;
+        };
+        Sensor->Age = 0.f;
+        Set.AlarmBelow = 500.f;
+        Sensor->Configure(Set);
+        Next(), Next();
+        Check(Next() == EHypermonitorsAlarm::None, TEXT("no alarm in the first seconds"));
+        Sensor->Age = 100.f;
+        const EHypermonitorsAlarm First = Next(), Second = Next();
+        Check(First == EHypermonitorsAlarm::None && Second == EHypermonitorsAlarm::Low, FString::Printf(TEXT("low alarm on the second sample (%d, %d)"), int32(First), int32(Second)));
+        Set.AlarmBelow = -1.f;
+        Set.AlarmAbove = 50.f;
+        Sensor->Configure(Set);
+        Next();
+        Check(Next() == EHypermonitorsAlarm::High, TEXT("high alarm"));
+        Set.AlarmAbove = -1.f;
+        Sensor->Configure(Set);
+        const EHypermonitorsAlarm Still = Next(), Over = Next();
+        Check(Still == EHypermonitorsAlarm::High && Over == EHypermonitorsAlarm::None, FString::Printf(TEXT("alarm off on the second sample (%d, %d)"), int32(Still), int32(Over)));
+    }
+
+    AHypermonitorsSensor *Lister[3] = {};
+    AHypermonitorsScreen *Screen = nullptr;
+    FString Listed() const
+    {
+        TArray<FString> Names;
+        for (const FHypermonitorsRow &Row : Screen->GetRows())
+            Names.Add(Row.Name);
+        return FString::Join(Names, TEXT(" "));
+    }
+    void Shows(const FHypermonitorsScreenSettings &Settings, const TArray<int32> &Picked, const TCHAR *Want, const TCHAR *What)
+    {
+        Mod->Sort();
+        Screen->Configure(Settings, Picked);
+        Check(Listed().Equals(Want), FString::Printf(TEXT("%s: \"%s\" (want \"%s\")"), What, *Listed(), Want));
+    }
+    void Screens()
+    {
+        const TCHAR *const Names[] = {TEXT("Bravo"), TEXT("Alfa"), TEXT("Charlie")}, *const Networks[] = {TEXT("Alpha"), TEXT(" alpha"), TEXT("Beta")};
+        const int32 Counts[] = {100, 2000, 300};
+        for (int32 Index = 0; Index < 3; ++Index)
+        {
+            auto *Holds = Build<AFGBuildableStorage>(Box, Base + FVector(-5000., 3000. * Index, 0.));
+            Fill(Holds->GetStorageInventory(), Plate, Counts[Index]);
+            Lister[Index] = Sense(Holds, Holds->GetActorLocation() + FVector(0., 0., 200.));
+            FHypermonitorsSensorSettings Set;
+            Set.Name = Names[Index];
+            Set.Network = Networks[Index];
+            Lister[Index]->Configure(Set);
+            Lister[Index]->Sample(0.5f);
+        }
+        const FHypermonitorsReading &Read = Lister[1]->GetReading();
+        Check(Read.Kind == EHypermonitorsKind::Storage && Read.Value == 2000.f && Read.Max == 24.f * UFGItemDescriptor::GetStackSize(Plate) && *Read.Item == Plate && !Read.bMixed,
+              FString::Printf(TEXT("a container of 2,000 plates reads %.0f of %.0f %s"), Read.Value, Read.Max, *GetNameSafe(*Read.Item)));
+        Alarms();
+
+        Screen = Build<AHypermonitorsScreen>(AHypermonitorsScreen::StaticClass(), Base + FVector(-8000., 0., 0.), [](AHypermonitorsScreen *New) { New->SetStanding(true); });
+        FHypermonitorsScreenSettings Set;
+        Set.Network = TEXT("ALPHA ");
+        Shows(Set, {}, TEXT("Alfa Bravo"), TEXT("a network, by name, whatever its case"));
+        FHypermonitorsSensorSettings Alarmed = Lister[0]->GetSettings();
+        Alarmed.AlarmBelow = 500.f;
+        Lister[0]->Configure(Alarmed);
+        Lister[0]->Age = 100.f;
+        Lister[0]->Sample(0.5f);
+        Lister[0]->Sample(0.5f);
+        Shows(Set, {}, TEXT("Bravo Alfa"), TEXT("alarms first"));
+        Set.bAlarmsFirst = false;
+        Shows(Set, {}, TEXT("Alfa Bravo"), TEXT("alarms in their place"));
+        Shows(Set, {Lister[2]->SessionId, 999999, Lister[0]->SessionId, Lister[2]->SessionId}, TEXT("Charlie Bravo"), TEXT("picked, in that order, once each"));
+        Check(Screen->GetPicked() == TArray<int32>({Lister[2]->SessionId, Lister[0]->SessionId}), TEXT("the window is told what is picked"));
+
+        TArray<FHypermonitorsRow> Rows;
+        for (const AHypermonitorsSensor *Each : Lister)
+            Rows.Add(Each->ToRow());
+        Rows.Add(OnPole->ToRow());
+        const TArray<FHypermonitorsRow> Totals = HypermonitorsText::Totals(Rows);
+        Check(Totals.Num() == 1 && Totals[0].Reading.Value == 2400.f && *Totals[0].Reading.Item == Plate,
+              FString::Printf(TEXT("totals: %d lines, the first %.0f (want 1 of 2,400)"), Totals.Num(), Totals.Num() ? Totals[0].Reading.Value : 0.f));
+
+        FHypermonitorsRow Empty = Rows[0], Made = Rows[0];
+        Empty.Reading.Item = nullptr;
+        Made.Reading.Kind = EHypermonitorsKind::Machine;
+        const TArray<FHypermonitorsRow> Mixed = HypermonitorsText::Totals({Empty, Empty, Made, Made});
+        Check(Mixed.Num() == 1 && Mixed[0].Name.EndsWith(TEXT(" made")), FString::Printf(TEXT("totals leave out empty ones and name what is made (%d, \"%s\")"), Mixed.Num(), Mixed.Num() ? *Mixed[0].Name : TEXT("")));
+        FHypermonitorsSensorSettings Recased = Lister[0]->GetSettings();
+        const FString Before = Recased.Name;
+        Recased.Name = Before.ToUpper();
+        Lister[0]->Configure(Recased);
+        Check(Lister[0]->GetSettings().Name != Before && Lister[0]->GetSettings().Name.TrimEnd().Equals(TEXT("BRAVO")), TEXT("a name in other capitals replicates"));
+        Recased.Name = Before;
+        Lister[0]->Configure(Recased);
+
+        Pages();
+
+        // A Blueprint of it: the copies belong together, not to the originals.
+        Blueprint();
+    }
+    /** Screens' pages: the size of a list on a normal and a large screen, in pixels, and what is on it. */
+    void Pages()
+    {
+        using namespace HypermonitorsUi;
+        using enum EHypermonitorsLayout;
+        const FVector2D Small(926., 604.), Large(1926., 854.);
+        const auto Is = [this](const TCHAR *What, const FPage &Got, int32 Columns, int32 Rows, bool bTiles, double Least) {
+            Check(Got.Columns == Columns && Got.Rows == Rows && Got.bTiles == bTiles && Got.Scale >= Least,
+                  FString::Printf(TEXT("page of %s: %d x %d%s at %.2f (want %d x %d%s from %.2f)"), What, Got.Columns, Got.Rows, Got.bTiles ? TEXT(" tiles") : TEXT(""), Got.Scale, Columns, Rows,
+                                  bTiles ? TEXT(" tiles") : TEXT(""), Least));
+        };
+        const FVector2D OnSmall(900., Small.Y / 9.), OnLarge(900., Large.Y / 12.);
+        Is(TEXT("4 on a large screen"), FitPage(Auto, 4, Large, OnLarge), 1, 4, false, 2.);
+        Is(TEXT("1 on a large screen"), FitPage(Auto, 1, Large, OnLarge), 1, 1, true, 3.);
+        Is(TEXT("16 on a large screen"), FitPage(Auto, 16, Large, OnLarge), 2, 8, false, 1.05);
+        Is(TEXT("40 on a large screen"), FitPage(Auto, 40, Large, OnLarge), 2, 12, false, .99);
+        Is(TEXT("9 on a screen"), FitPage(Auto, 9, Small, OnSmall), 1, 9, false, .99);
+        Is(TEXT("20 on a screen"), FitPage(Auto, 20, Small, OnSmall), 1, 9, false, .99);
+        Is(TEXT("4 in one column"), FitPage(OneColumn, 4, Large, OnLarge), 1, 4, false, 2.);
+        Is(TEXT("4 in two columns"), FitPage(TwoColumns, 4, Large, OnLarge), 2, 2, false, 1.05);
+        Is(TEXT("40 in two narrow columns"), FitPage(TwoColumns, 40, Small, OnSmall), 2, 13, false, .6);
+        Is(TEXT("4 tiles"), FitPage(Tiles, 4, Large, OnLarge), 2, 2, true, 1.5);
+        Is(TEXT("40 tiles"), FitPage(Tiles, 40, Small, OnSmall), 2, 3, true, .7);
+        Is(TEXT("nothing"), FitPage(Auto, 0, Small, OnSmall), 1, 1, true, 1.);
+        FHypermonitorsScreenSettings Set;
+        Set.Layout = EHypermonitorsLayout(200);
+        Set.Clean();
+        Check(Set.Layout == Auto, TEXT("an unknown layout is automatic"));
+    }
+    void Blueprint()
+    {
+        Screen->Configure(Screen->GetSettings(), {Lister[0]->SessionId});
+        auto *Blueprints = AFGBlueprintSubsystem::Get(World);
+        FBlueprintRecord Record;
+        Record.BlueprintName = TEXT("HypermonitorsSelfTest");
+        FBlueprintHeader Header = Blueprints->WriteBlueprintToArchive(Record, FTransform(Base), {Lister[0]->GetTarget(), Lister[0], Screen}, FIntVector(4, 4, 4));
+        Blueprints->EnumerateBlueprints(); // or the game doesn't know the file it just wrote
+        TArray<AFGBuildable *> Placed;
+        Blueprints->LoadStoredBlueprint(Blueprints->CreateBlueprintDescriptor(Record, Header), FTransform(Base + FVector(0., -20000., 0.)), Placed);
+        Later(3.f, [this, Placed] {
+            const AHypermonitorsSensor *Sensor = nullptr;
+            const AHypermonitorsScreen *Copy = nullptr;
+            const AFGBuildableStorage *Holds = nullptr;
+            for (const AFGBuildable *Each : Placed)
+            {
+                Sensor = Cast<AHypermonitorsSensor>(Each) ? Cast<AHypermonitorsSensor>(Each) : Sensor;
+                Copy = Cast<AHypermonitorsScreen>(Each) ? Cast<AHypermonitorsScreen>(Each) : Copy;
+                Holds = Cast<AFGBuildableStorage>(Each) ? Cast<AFGBuildableStorage>(Each) : Holds;
+            }
+            if (!Check(Sensor && Copy && Holds, FString::Printf(TEXT("a Blueprint placed %d of 3 buildings"), Placed.Num())))
+                return;
+            Check(Sensor->GetSettings().Name.Equals(TEXT("Bravo")) && Sensor->GetSettings().Network.Equals(TEXT("Alpha")) && Sensor->GetTarget() == Holds,
+                  FString::Printf(TEXT("a copied sensor is \"%s\" on \"%s\", attached to %s"), *Sensor->GetSettings().Name, *Sensor->GetSettings().Network, *GetNameSafe(Sensor->GetTarget())));
+            Check(Copy->GetRows().Num() == 1 && Copy->GetRows()[0].Id == Sensor->SessionId, TEXT("a copied screen shows the copied sensor"));
+        });
+    }
+
+    void Readings()
+    {
+        Near(OnSlow, EHypermonitorsKind::Belt, 60.f, .05f, TEXT("a full Mk.1 belt"));
+        Near(OnFast, EHypermonitorsKind::Belt, 270.f, .05f, TEXT("a full Mk.3 belt"));
+        Check(*OnFast->GetReading().Item == Plate && !OnFast->GetReading().bMixed, TEXT("a belt's item"));
+        Near(OnIngots, EHypermonitorsKind::Belt, 30.f, .05f, TEXT("a belt with 30 ingots a minute"));
+        Near(OnSmelter, EHypermonitorsKind::Machine, 30.f, .05f, TEXT("a smelter"));
+        Check(OnSmelter->GetReading().Status == EHypermonitorsStatus::Running && OnSmelter->GetReading().Extra > 0.f, TEXT("a smelter runs, on power"));
+        Near(OnPipe, EHypermonitorsKind::Pipe, FluidWanted, .15f, TEXT("a pipe from a packager"));
+        Near(OnTank, EHypermonitorsKind::Tank, OnTank->GetReading().Value, .01f, TEXT("a tank"));
+        Check(FMath::Abs(OnTank->GetReading().Extra - FluidWanted) < FluidWanted * .25f && OnTank->GetReading().IsFluid(),
+              FString::Printf(TEXT("a tank gains %.1f a minute (want %.1f)"), OnTank->GetReading().Extra, FluidWanted));
+        Near(OnBox, EHypermonitorsKind::Storage, float(FastSink->GetStorageInventory()->GetNumItems(Plate)), .05f, TEXT("a container"));
+        Check(OnUnpowered->GetReading().Status == EHypermonitorsStatus::NoPower && OnUnpowered->GetReading().Value == 0.f, TEXT("a constructor without power says so"));
+
+        SinkReads(TEXT("a sink"));
+
+        FPowerCircuitStats Stats;
+        if (const UFGPowerCircuit *Circuit = Pole->GetPowerCircuit())
+            Circuit->GetStats(Stats);
+        Near(OnPole, EHypermonitorsKind::Grid, Stats.PowerConsumed, .05f, TEXT("a power pole"));
+        Near(OnBurner, EHypermonitorsKind::Generator, Stats.PowerProduced, .05f, TEXT("a biomass burner"));
+        Check(OnBurner->GetReading().Max > 0.f && OnPole->GetReading().Max >= OnBurner->GetReading().Max * .99f,
+              FString::Printf(TEXT("capacity: burner %.1f MW, grid %.1f MW"), OnBurner->GetReading().Max, OnPole->GetReading().Max));
+        Check(OnSlow->GetHistory().Num() >= 8 && OnSlow->GetHistory().Num() <= 60, FString::Printf(TEXT("%d points of history"), OnSlow->GetHistory().Num()));
+    }
+
+    /** A monitor over each port of each machine, aimed at the port itself, and the grid on a constructor's side. */
+    void Placing()
+    {
+        Check(Machines.Num() == 23, FString::Printf(TEXT("%d of 23 machines to put monitors on"), Machines.Num()));
+        // How far in front of its port a panel ends up, as measured on the exported collision.
+        const TMap<FString, double> Want = {{TEXT("Build_ConstructorMk1_C Input0"), 100.}, {TEXT("Build_ConstructorMk1_C Output0"), 128.}, {TEXT("Build_Blender_C Input0"), 18.},
+                                            {TEXT("Build_OilRefinery_C Input0"), 49.}};
+        int32 Known = 0;
+        for (const AFGBuildable *Machine : Machines)
+        {
+            int32 Ports = 0, Over = 0;
+            FString Far;
+            TInlineComponentArray<UFGConnectionComponent *> All(Machine);
+            for (const UFGConnectionComponent *Port : All)
+            {
+                if (!Port->IsA<UFGFactoryConnectionComponent>() && !Port->IsA<UFGPipeConnectionComponentBase>())
+                    continue;
+                ++Ports;
+                const FVector From = Port->GetComponentLocation(), Way = Port->GetComponentRotation().Vector();
+                FVector At, Out;
+                const bool bOver = AHypermonitorsSensorHologram::OverPort(*Machine, From + Way * 50., At, Out);
+                Over += bOver;
+                const double Front = (At - From) | Way;
+                Far += bOver ? FString::Printf(TEXT(" %s %.0f"), *Port->GetName(), Front) : FString::Printf(TEXT(" %s none"), *Port->GetName());
+                if (const double *Wanted = Want.Find(Machine->GetClass()->GetName() + TEXT(" ") + Port->GetName()))
+                    Known += bOver && FMath::Abs(Front - *Wanted) < 3. && FMath::Abs(((At - From) | FVector::CrossProduct(FVector::UpVector, Way))) < .1;
+            }
+            Check(AHypermonitorsSensor::KindOf(Machine) != EHypermonitorsKind::None && Over == Ports,
+                  FString::Printf(TEXT("%s takes a monitor, %d of its %d ports:%s"), *Machine->GetClass()->GetName(), Over, Ports, *Far));
+        }
+        Check(Known == Want.Num(), FString::Printf(TEXT("%d of %d ports as far out as measured"), Known, Want.Num()));
+
+        // Its flat +X side is hit at some height; two aims a hand apart end up on the same point of the grid.
+        const AFGBuildable *Side = Machines.IsValidIndex(14) ? Machines[14] : nullptr; // a storage container
+        if (!Check(Side != nullptr, TEXT("a container for the grid")))
+            return;
+        const FVector Middle = Side->GetActorLocation(), Out = FVector::XAxisVector;
+        FHitResult Hit;
+        if (Check(World->LineTraceSingleByChannel(Hit, Middle + FVector(600., 108., 208.), Middle + FVector(0., 108., 208.), AHypermonitorsSensorHologram::BuildGunChannel), TEXT("a container's side")))
+        {
+            const FVector One = AHypermonitorsSensorHologram::OnSurfaceGrid(*Side, Hit.ImpactPoint, Out) - Middle;
+            const FVector Two = AHypermonitorsSensorHologram::OnSurfaceGrid(*Side, FVector(Hit.ImpactPoint) + FVector(0., -20., -15.), Out) - Middle;
+            Check(One.Equals(Two, .1) && FMath::IsNearlyEqual(One.Y, 100., .1) && FMath::IsNearlyEqual(One.Z, 200., .1),
+                  FString::Printf(TEXT("the grid on a container's side: %s and %s"), *One.ToCompactString(), *Two.ToCompactString()));
+        }
+        FVector At, Way;
+        Check(!AHypermonitorsSensorHologram::OverPort(*Side, Middle + FVector(250., 0., 200.), At, Way), TEXT("away from the ports nothing snaps to them"));
+    }
+
+    void SinkReads(const TCHAR *What)
+    {
+        Near(OnSink, EHypermonitorsKind::Sink, 270.f, .05f, What);
+        const FHypermonitorsReading &Read = OnSink->GetReading();
+        int32 Each = 0;
+        EResourceSinkTrack Track;
+        AFGResourceSinkSubsystem::Get(World)->FindResourceSinkPointsForItem(Plate, Each, Track);
+        Check(*Read.Item == Plate && Read.Status == EHypermonitorsStatus::Running && Each > 0 && FMath::IsNearlyEqual(Read.Extra, Read.Value * Each, 1.f) && Read.Coupons > 0.f,
+              FString::Printf(TEXT("%s: %.0f points and %.3f coupons a minute, %d a plate"), What, Read.Extra, Read.Coupons, Each));
+    }
+    void Speed()
+    {
+        TArray<AFGBuildable *> Many;
+        for (int32 Index = 0; Index < 500; ++Index)
+        {
+            const bool bBelt = Index % 2 == 0;
+            AHypermonitorsSensor *Sensor = bBelt ? Sense(OnSlow->GetTarget(), OnSlow->GetActorLocation(), EHypermonitorsMount::Belt)
+                                                 : Sense(SlowSource, SlowSource->GetActorLocation() + FVector(0., 0., 200.));
+            FHypermonitorsSensorSettings Set;
+            Set.Name = FString::Printf(TEXT("Line %d"), Index * 7919 % 500);
+            Sensor->Configure(Set);
+            Many.Add(Sensor);
+        }
+        AHypermonitorsScreen *Last = nullptr;
+        for (int32 Index = 0; Index < 20; ++Index)
+        {
+            Last = Build<AHypermonitorsScreen>(AHypermonitorsLargeScreen::StaticClass(), Base + FVector(-12000., 1000. * Index, 0.));
+            FHypermonitorsScreenSettings Set;
+            Set.bAllNetworks = true;
+            Last->Configure(Set, {});
+            Many.Add(Last);
+        }
+        const auto Time = [](TFunctionRef<void()> What) {
+            const double Start = FPlatformTime::Seconds();
+            for (int32 Round = 0; Round < 10; ++Round)
+                What();
+            return (FPlatformTime::Seconds() - Start) * 100.; // ms each
+        };
+        const double Sampling = Time([this] { Mod->SampleAll(); }), Building = Time([this] { Mod->RebuildAll(); });
+        Check(Sampling < 5. && Building < 5., FString::Printf(TEXT("500 sensors sampled in %.3f ms, 20 screens rebuilt in %.3f ms"), Sampling, Building));
+        Check(Last->GetRows().Num() == AHypermonitorsScreen::MaxRows, FString::Printf(TEXT("%d rows at most"), Last->GetRows().Num()));
+        for (AFGBuildable *Each : Many)
+            Each->Destroy();
+    }
+
+    void Replace()
+    {
+        // The feed stops: 0 soon after. The belt is replaced, as an upgrade does, and the constructor taken away.
+        FastSource->GetStorageInventory()->Empty();
+        // A sink's belt goes, and another takes its place.
+        IFGDismantleInterface::Execute_Dismantle(SinkBelt);
+        Later(5.f, [this] {
+            Check(OnSink->GetTarget() == Sink && OnSink->GetReading().Kind == EHypermonitorsKind::Sink && OnSink->GetReading().Value == 0.f,
+                  FString::Printf(TEXT("a sink without a belt reads %.1f, on %s"), OnSink->GetReading().Value, *GetNameSafe(OnSink->GetTarget())));
+            Check(Belt(Factory(TEXT("ConveyorBeltMk3/Build_ConveyorBeltMk3")), SinkSource, Sink) != nullptr, TEXT("a sink's new belt"));
+        });
+        FHypermonitorsSensorSettings Low;
+        Low.AlarmBelow = 10.f;
+        OnUnpowered->Configure(Low);
+        // Another right beside it, and a sensor on the seam: it must not move over.
+        auto *Neighbour = Build<AFGBuildableManufacturer>(Unpowered->GetClass(), Unpowered->GetActorLocation() + FVector(800., 0., 0.));
+        AHypermonitorsSensor *OnSeam = Sense(Unpowered, Unpowered->GetActorLocation() + FVector(400., 0., 200.));
+        OnSeam->Sample(.5f);
+        const FTransform Place = Unpowered->GetActorTransform();
+        UClass *Constructor = Unpowered->GetClass();
+        IFGDismantleInterface::Execute_Dismantle(Unpowered);
+        Later(2.f, [this, Neighbour, OnSeam, Place, Constructor] {
+            Check(Neighbour && !OnSeam->GetTarget(), FString::Printf(TEXT("a sensor does not move to the building next door (%s)"), *GetNameSafe(OnSeam->GetTarget())));
+            auto *Again = Build<AFGBuildableManufacturer>(Constructor, Place.GetLocation());
+            for (int32 Index = 0; Index < 60; ++Index)
+                OnSeam->Sample(1.f);
+            Check(Again && OnSeam->GetTarget() == Again, FString::Printf(TEXT("a sensor finds the machine built again (%s)"), *GetNameSafe(OnSeam->GetTarget())));
+            IFGDismantleInterface::Execute_Dismantle(Again); // OnUnpowered is on the same spot
+        });
+        Later(25.f, [this] {
+            Check(OnFast->GetReading().Value == 0.f, FString::Printf(TEXT("a belt that ran dry reads %.1f"), OnFast->GetReading().Value));
+            Check(OnUnpowered->GetReading().Kind == EHypermonitorsKind::None && OnUnpowered->GetReading().Alarm == EHypermonitorsAlarm::None && !OnUnpowered->GetTarget(),
+                  TEXT("a sensor whose machine is gone reads nothing, without an alarm"));
+            TArray<AActor *> Children;
+            IFGDismantleInterface::Execute_GetChildDismantleActors(Fast, Children);
+            Check(!Children.Contains(OnFast), TEXT("a belt does not take its sensor along"));
+            UClass *Class = Fast->GetClass();
+            IFGDismantleInterface::Execute_Dismantle(Fast);
+            Later(3.f, [this, Class] {
+                Check(OnFast->GetReading().Kind == EHypermonitorsKind::None, TEXT("its belt gone, it reads nothing"));
+                Fill(FastSource->GetStorageInventory(), Plate, 4800);
+                FastSink->GetStorageInventory()->Empty();
+                Fast = Belt(Class, FastSource, FastSink);
+                Later(35.f, [this] {
+                    Check(Fast && OnFast->GetTarget() == Fast, FString::Printf(TEXT("a new belt at the same place is found (%s)"), *GetNameSafe(OnFast->GetTarget())));
+                    Near(OnFast, EHypermonitorsKind::Belt, 270.f, .05f, TEXT("the new belt"));
+                    Keep();
+                    Finish();
+                });
+            });
+        });
+    }
+
+    // --- Over a save ---
+    static constexpr const TCHAR *KeptName = TEXT("Kept belt"), *KeptTitle = TEXT("Kept screen");
+    void Keep()
+    {
+        FHypermonitorsSensorSettings Set;
+        Set.Name = KeptName;
+        Set.Network = TEXT("Saved");
+        Set.AlarmBelow = 5.5f;
+        Set.AlarmAbove = 777.f;
+        OnSlow->Configure(Set);
+        FHypermonitorsScreenSettings Shown;
+        Shown.Title = KeptTitle;
+        Shown.Network = TEXT("Saved");
+        Shown.bTotals = true;
+        Shown.Layout = EHypermonitorsLayout::Tiles;
+        Shown.bAlarmsFirst = false;
+        Screen->Configure(Shown, {OnSmelter->SessionId, OnSlow->SessionId});
+    }
+    void Kept(AHypermonitorsSensor *Sensor)
+    {
+        const FHypermonitorsSensorSettings &Set = Sensor->GetSettings();
+        Check(Set.Network.Equals(TEXT("Saved")) && Set.AlarmBelow == 5.5f && Set.AlarmAbove == 777.f && Sensor->GetMount() == EHypermonitorsMount::Belt, TEXT("loaded: a sensor's settings and mount"));
+        Check(Cast<AFGBuildableConveyorBelt>(Sensor->GetTarget()) != nullptr, FString::Printf(TEXT("loaded: attached to %s"), *GetNameSafe(Sensor->GetTarget())));
+        for (TActorIterator<AHypermonitorsScreen> It(World); It; ++It)
+            if (It->GetSettings().Title.Equals(KeptTitle))
+                Screen = *It;
+        if (Check(Screen != nullptr, TEXT("loaded: the screen")))
+        {
+            const FHypermonitorsScreenSettings &Shown = Screen->GetSettings();
+            Check(Shown.Network.Equals(TEXT("Saved")) && Shown.bTotals && Shown.Layout == EHypermonitorsLayout::Tiles && !Shown.bAlarmsFirst && !Shown.bAllNetworks && Screen->bStanding, TEXT("loaded: a screen's settings and legs"));
+            const TArray<FHypermonitorsRow> &Rows = Screen->GetRows();
+            Check(Rows.Num() == 2 && Rows[1].Id == Sensor->SessionId && Rows[0].Reading.Kind == EHypermonitorsKind::Machine,
+                  FString::Printf(TEXT("loaded: %d picked rows, in order (want 2)"), Rows.Num()));
+        }
+        World->GetGameState<AFGGameState>()->SetCheatNoPower(true); // nobody feeds the burners now
+        for (AHypermonitorsSensor *Each : Mod->GetSensors())
+            if (Cast<AFGBuildableResourceSink>(Each->GetTarget()))
+                OnSink = Each;
+        Check(OnSink != nullptr, TEXT("loaded: a sink's sensor"));
+        Later(40.f, [this, Sensor] {
+            if (OnSink)
+                SinkReads(TEXT("loaded: the sink"));
+            Near(Sensor, EHypermonitorsKind::Belt, 60.f, .05f, TEXT("loaded: the belt"));
+            Finish();
+        });
+    }
+
+    static void Run(AHypermonitorsSubsystem *On)
+    {
+        auto *Test = new FHypermonitorsSelfTest{On}; // for as long as the server runs
+        for (AHypermonitorsSensor *Sensor : On->GetSensors())
+            if (Sensor->GetSettings().Name.Equals(KeptName))
+            {
+                UE_LOG(LogHypermonitors, Display, TEXT("SELFTEST start on a loaded save, %d sensors"), On->GetSensors().Num());
+                return Test->Kept(Sensor);
+            }
+        UE_LOG(LogHypermonitors, Display, TEXT("SELFTEST start"));
+        Test->Texts();
+        if (!Test->BuildAll())
+            return Test->Finish();
+        Test->Screens();
+        // Machines average over the last minute or so.
+        Test->Later(100.f, [Test] {
+            Test->Readings();
+            Test->Placing();
+            Test->Speed();
+            Test->Replace();
+        });
+    }
+};

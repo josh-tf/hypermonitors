@@ -1,0 +1,567 @@
+# Hypermonitors English translation.
+# 
+msgid ""
+msgstr ""
+"Project-Id-Version: Hypermonitors\n"
+"Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: HypermonitorsHologram.cpp
+msgctxt "Hypermonitors,AimAtSurface"
+msgid "Aim at a wall, the side of a building or a floor"
+msgstr "Aim at a wall, the side of a building or a floor"
+
+#: HypermonitorsHologram.cpp
+msgctxt "Hypermonitors,AimAtTarget"
+msgid "Aim at a belt, pipe, machine, storage or power pole"
+msgstr "Aim at a belt, pipe, machine, storage or power pole"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingLargeScreen"
+msgid "Large Monitor Screen"
+msgstr "Large Monitor Screen"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingMonitor"
+msgid "Inline Monitor"
+msgstr "Inline Monitor"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingMonitorDescription"
+msgid "Reads the belt, pipe, machine, storage or power pole it is on, and shows it on its own display. Screens list it too."
+msgstr "Reads the belt, pipe, machine, storage or power pole it is on, and shows it on its own display. Screens list it too."
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingScreen"
+msgid "Monitor Screen"
+msgstr "Monitor Screen"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingScreenDescription"
+msgid "Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor."
+msgstr "Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor."
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingSensor"
+msgid "Sensor"
+msgstr "Sensor"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingSensorDescription"
+msgid "Reads the belt, pipe, machine, storage or power pole it is on. Its light shows how it is doing, and screens list it."
+msgstr "Reads the belt, pipe, machine, storage or power pole it is on. Its light shows how it is doing, and screens list it."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ConfigDescription"
+msgid "Your own game's preferences; they change nothing for other players."
+msgstr "Your own game's preferences; they change nothing for other players."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ConfigName"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTab"
+msgid "Hyper"
+msgstr "Hyper"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTabName"
+msgid "Show in the Hyper build menu tab"
+msgstr "Show in the Hyper build menu tab"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,HyperTabTip"
+msgid "Off: monitors, sensors and screens sit in the Logistics tab, just after the game's own belt monitor.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
+msgstr "Off: monitors, sensors and screens sit in the Logistics tab, just after the game's own belt monitor.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchFlow"
+msgid "Flow Monitoring"
+msgstr "Flow Monitoring"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchFlowInfo"
+msgid "Unlocks the Inline Monitor and the Sensor, which read belts, pipes, machines, storage and power."
+msgstr "Unlocks the Inline Monitor and the Sensor, which read belts, pipes, machines, storage and power."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchScreens"
+msgid "Monitor Screens"
+msgstr "Monitor Screens"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchScreensInfo"
+msgid "Unlocks two sizes of screen that list your monitors and sensors."
+msgstr "Unlocks two sizes of screen that list your monitors and sensors."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTree"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTreeAfter"
+msgid "Monitors for belts, pipes, machines and power, and screens that list them all."
+msgstr "Monitors for belts, pipes, machines and power, and screens that list them all."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,ResearchTreeBefore"
+msgid "See what your factory is doing."
+msgstr "See what your factory is doing."
+
+#: Hypermonitors.cpp
+msgctxt "Hypermonitors,Section"
+msgid "Hypermonitors"
+msgstr "Hypermonitors"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusIdle"
+msgid "Idle"
+msgstr "Idle"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoPower"
+msgid "No power"
+msgstr "No power"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoTarget"
+msgid "Nothing attached"
+msgstr "Nothing attached"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusPaused"
+msgid "Paused"
+msgstr "Paused"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusRunning"
+msgid "Running"
+msgstr "Running"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextAmount"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextBatteries"
+msgid "Power storage"
+msgstr "Power storage"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextCharging"
+msgid "charging at {0}"
+msgstr "charging at {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextConsumers"
+msgid "Power used"
+msgstr "Power used"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextContent"
+msgid "{0} / {1}"
+msgstr "{0} / {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextContentUnit"
+msgid "{0} / {1} {2}"
+msgstr "{0} / {1} {2}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextCoupons"
+msgid "{0} coupons/min"
+msgstr "{0} coupons/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextDays"
+msgid "{0} days"
+msgstr "{0} days"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextDischarging"
+msgid "giving {0}"
+msgstr "giving {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextEfficiency"
+msgid "{0} efficiency"
+msgstr "{0} efficiency"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextEmptyIn"
+msgid "empty in {0}"
+msgstr "empty in {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextFill"
+msgid "{0} full"
+msgstr "{0} full"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextFullIn"
+msgid "full in {0}"
+msgstr "full in {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGaining"
+msgid "+{0}/min"
+msgstr "+{0}/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGenerators"
+msgid "Generators"
+msgstr "Generators"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextGrid"
+msgid "Power grid"
+msgstr "Power grid"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextHours"
+msgid "{0} h"
+msgstr "{0} h"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextItemAtBuilding"
+msgid "{0}, {1}"
+msgstr "{0}, {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextItemCount"
+msgid "{0} {0}|plural(one=item,other=items)"
+msgstr "{0} {0}|plural(one=item,other=items)"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextLosing"
+msgid "-{0}/min"
+msgstr "-{0}/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMade"
+msgid "{0} made"
+msgstr "{0} made"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMainNetwork"
+msgid "Main"
+msgstr "Main"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMegawatts"
+msgid "{0} MW"
+msgstr "{0} MW"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMinutes"
+msgid "{0} min"
+msgstr "{0} min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMixed"
+msgid "Mixed items"
+msgstr "Mixed items"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextNoItem"
+msgid "No item"
+msgstr "No item"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextPoints"
+msgid "{0} points/min"
+msgstr "{0} points/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextProduced"
+msgid "{0} produced"
+msgstr "{0} produced"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextSensor"
+msgid "Sensor"
+msgstr "Sensor"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextSunk"
+msgid "{0} sunk"
+msgstr "{0} sunk"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmAbove"
+msgid "ALARM ABOVE"
+msgstr "ALARM ABOVE"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmBelow"
+msgid "ALARM BELOW"
+msgstr "ALARM BELOW"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmLines"
+msgid "Red lines: the alarms"
+msgstr "Red lines: the alarms"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmOff"
+msgid "Off"
+msgstr "Off"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiAlarms"
+msgid "{0} in alarm"
+msgstr "{0} in alarm"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAlarmsCross"
+msgid "This has to be higher than the alarm below, or the sensor is always in alarm."
+msgstr "This has to be higher than the alarm below, or the sensor is always in alarm."
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiAllNetworks"
+msgid "All networks"
+msgstr "All networks"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBelowZero"
+msgid "Nothing reads below 0. Type 1 to be warned when it stops or runs empty."
+msgstr "Nothing reads below 0. Type 1 to be warned when it stops or runs empty."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiCancel"
+msgid "Cancel"
+msgstr "Cancel"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiDown"
+msgid "Down"
+msgstr "Down"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmpty"
+msgid "No sensors on this network yet. Build a sensor and set its network to {0}."
+msgstr "No sensors on this network yet. Build a sensor and set its network to {0}."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyAll"
+msgid "No sensors yet. Build a sensor on a belt, pipe or machine and it shows up here."
+msgstr "No sensors yet. Build a sensor on a belt, pipe or machine and it shows up here."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyMain"
+msgid "No sensors on this network yet. Build a sensor on a belt, pipe or machine and it shows up here."
+msgstr "No sensors on this network yet. Build a sensor on a belt, pipe or machine and it shows up here."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiHighest"
+msgid "Highest: {0}"
+msgstr "Highest: {0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiKeys"
+msgid "{0} or Esc closes without saving"
+msgstr "{0} or Esc closes without saving"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayout"
+msgid "LAYOUT"
+msgstr "LAYOUT"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutAuto"
+msgid "Automatic"
+msgstr "Automatic"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutOne"
+msgid "One column"
+msgstr "One column"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutTiles"
+msgid "Tiles"
+msgstr "Tiles"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutTwo"
+msgid "Two columns"
+msgstr "Two columns"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLoading"
+msgid "Loading the sensors..."
+msgstr "Loading the sensors..."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLowest"
+msgid "Lowest: {0}"
+msgstr "Lowest: {0}"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiMoreTotals"
+msgid "+{0} more"
+msgstr "+{0} more"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiName"
+msgid "NAME"
+msgstr "NAME"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNetwork"
+msgid "NETWORK"
+msgstr "NETWORK"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoHistory"
+msgid "The graph fills in as time passes."
+msgstr "The graph fills in as time passes."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoMatch"
+msgid "No sensors here. Try another network or search."
+msgstr "No sensors here. Try another network or search."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNoSensors"
+msgid "No sensors yet. Build one on a belt, pipe or machine."
+msgstr "No sensors yet. Build one on a belt, pipe or machine."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNotANumber"
+msgid "Type a number from 0 up, or leave it blank for no alarm."
+msgstr "Type a number from 0 up, or leave it blank for no alarm."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNow"
+msgid "Now"
+msgstr "Now"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiOptionAlarms"
+msgid "Alarms first"
+msgstr "Alarms first"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiOptionTotals"
+msgid "Totals at the bottom"
+msgstr "Totals at the bottom"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiPage"
+msgid "{0}/{1}"
+msgstr "{0}/{1}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickMost"
+msgid "A screen shows at most {0} sensors. Pick the ones you want, or use more networks and screens."
+msgstr "A screen shows at most {0} sensors. Pick the ones you want, or use more networks and screens."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickNone"
+msgid "Nothing picked: the screen shows all the sensors of its network. Click sensors to show only those."
+msgstr "Nothing picked: the screen shows all the sensors of its network. Click sensors to show only those."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPickSome"
+msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors), in this order."
+msgstr "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors), in this order."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSave"
+msgid "Save"
+msgstr "Save"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSearch"
+msgid "Search sensors"
+msgstr "Search sensors"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSensorHint"
+msgid "Screens list the sensors of their network. In alarm, the sensor and its rows turn red. Leave an alarm blank to turn it off."
+msgstr "Screens list the sensors of their network. In alarm, the sensor and its rows turn red. Leave an alarm blank to turn it off."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiShareOf"
+msgid "{0} of {1}"
+msgstr "{0} of {1}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiShows"
+msgid "SHOWS THE SENSORS OF"
+msgstr "SHOWS THE SENSORS OF"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiTenMinutesAgo"
+msgid "10 minutes ago"
+msgstr "10 minutes ago"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiTitle"
+msgid "TITLE"
+msgstr "TITLE"
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiTooHigh"
+msgid "TOO HIGH"
+msgstr "TOO HIGH"
+
+#: HypermonitorsStyle.h
+msgctxt "Hypermonitors,UiTooLow"
+msgid "TOO LOW"
+msgstr "TOO LOW"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiTotals"
+msgid "TOTALS"
+msgstr "TOTALS"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiUp"
+msgid "Up"
+msgstr "Up"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiWithUnit"
+msgid "{0} ({1})"
+msgstr "{0} ({1})"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitEnergy"
+msgid "MWh"
+msgstr "MWh"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitFluid"
+msgid "m³"
+msgstr "m³"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitFluidRate"
+msgid "m³/min"
+msgstr "m³/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitItemRate"
+msgid "items/min"
+msgstr "items/min"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitItems"
+msgid "items"
+msgstr "items"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitPower"
+msgid "MW"
+msgstr "MW"
+

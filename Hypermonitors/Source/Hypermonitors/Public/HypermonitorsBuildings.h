@@ -1,0 +1,194 @@
+#pragma once
+#include "Buildables/FGBuildableConveyorMonitor.h"
+#include "CoreMinimal.h"
+#include "HypermonitorsTypes.h"
+#include "HypermonitorsBuildings.generated.h"
+
+class UHypermonitorsDisplay;
+class UStaticMeshComponent;
+
+/** Reads the belt, pipe, machine or grid it is attached to. Its parent, the game's own belt monitor, counts belts for it
+ *  (only then is mSnappedSplineBuildable set). Reading.cpp measures, Buildings.cpp is the rest. */
+UCLASS()
+class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonitor
+{
+    GENERATED_BODY()
+  public:
+    AHypermonitorsSensor();
+    virtual void PostSerializedFromBlueprint(bool bBlueprintWorld = false) override;
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
+    /** The game calls this when it splits or joins the belt: the target follows. */
+    virtual void SetSnappedSplineBuildable(AFGBuildable *Buildable) override;
+    virtual void UpdateUseState_Implementation(AFGCharacterPlayer *Player, const FVector &At, UPrimitiveComponent *Hit, FUseState &State) override;
+    virtual bool IsUseable_Implementation() const override { return true; }
+    virtual bool ShouldBlockInteraction_Implementation(AFGCharacterPlayer *, const FHitResult &) const override { return false; }
+    virtual FText GetLookAtDecription_Implementation(AFGCharacterPlayer *Player, const FUseState &State) const override;
+    virtual bool CanUseFactoryClipboard_Implementation() override { return true; }
+    virtual TSubclassOf<UObject> GetClipboardMappingClass_Implementation() override;
+    virtual UFGFactoryClipboardSettings *CopySettings_Implementation() override;
+    virtual bool PasteSettings_Implementation(UFGFactoryClipboardSettings *Settings, AFGPlayerController *Player) override;
+
+    /** What a sensor can be attached to, or None. Kind follows from the class alone, so it works for holograms too. */
+    static EHypermonitorsKind KindOf(const AFGBuildable *Building);
+
+    /** From the hologram, before BeginPlay. */
+    void Attach(AFGBuildable *To, EHypermonitorsMount How);
+    AFGBuildable *GetTarget() const { return Target; }
+    EHypermonitorsMount GetMount() const { return Mount; }
+    const FHypermonitorsReading &GetReading() const { return Reading; }
+    const FHypermonitorsSensorSettings &GetSettings() const { return Settings; }
+    /** Server. */
+    void Configure(FHypermonitorsSensorSettings NewSettings);
+    /** Server, every SampleSeconds: measures, and replicates if it changed noticeably. */
+    void Sample(float Seconds);
+    /** Server: the headline every 10 s for the last 10 minutes, oldest first. */
+    const TArray<float> &GetHistory() const { return History; }
+    FHypermonitorsRow ToRow() const;
+    int32 SessionId = 0; // server only, from the subsystem
+
+    /** The model for a mount; Index into Mounts. The hologram copies the components and shows the one it needs. */
+    static FName MountComponent(EHypermonitorsMount How);
+    virtual bool HasPanel() const { return false; }
+
+  protected:
+    friend struct FHypermonitorsSelfTest;
+    /** With the four models of a panel, or the one of the sensor. */
+    AHypermonitorsSensor(bool bPanel);
+    /** Everywhere: only the mount's own model is drawn and solid. */
+    void ShowModel();
+    /** Client: the light's colour, the right mount model, and the display's contents. */
+    void Refresh();
+    UFUNCTION()
+    void OnRep_Shown() { Refresh(); }
+    /** After a paint job or a finished build effect the game puts the model's own materials back. */
+    virtual void ApplyCustomizationData_Native(const FFactoryCustomizationData &Data) override;
+    virtual void OnBuildEffectFinished() override;
+
+    /** Server: looks for a building of the kind it was attached to at its place, after its own was replaced. */
+    void FindTarget();
+    /** Has a belt, and the chain that moves its items, count for this sensor or stop. */
+    void Enlist(class AFGBuildableConveyorBase *Belt, bool bOn);
+    /** Server: what FindTarget looks for later, from the target it has now. */
+    void RememberTarget();
+    FHypermonitorsReading Measure(float Seconds);
+    float BeltRate();
+    /** The rate, most and items of the belt this counts on. */
+    void MeasureBelt(FHypermonitorsReading &Now, class AFGBuildableConveyorBelt &Belt);
+    /** Counts on the belt that feeds a sink: the game keeps no count per sink. */
+    void MeasureSink(FHypermonitorsReading &Now, class AFGBuildableFactory &Sink);
+    /** The share of the last minute or so that a machine spent producing. */
+    float DutyOf(const class AFGBuildableFactory &Machine, float Seconds);
+    /** Net change a minute of what a storage holds, over the last 15 s. */
+    float NetChangeOf(float Content, float Seconds);
+
+    UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shown)
+    EHypermonitorsMount Mount = EHypermonitorsMount::Stand;
+    UPROPERTY(SaveGame)
+    TObjectPtr<AFGBuildable> Target;
+    /** What it was attached to and where, relative to itself: on a belt's or pipe's centre line, else its own place. */
+    UPROPERTY(SaveGame)
+    EHypermonitorsKind TargetKind = EHypermonitorsKind::None;
+    UPROPERTY(SaveGame)
+    FVector Anchor = FVector::ZeroVector;
+    UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shown)
+    FHypermonitorsSensorSettings Settings;
+    UPROPERTY(ReplicatedUsing = OnRep_Shown)
+    FHypermonitorsReading Reading;
+
+    /** One per mount for the monitor, one in all for the sensor. */
+    UPROPERTY(VisibleAnywhere)
+    TArray<TObjectPtr<UStaticMeshComponent>> Models;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UHypermonitorsDisplay>> Displays;
+
+    TArray<float> History;
+    float HistoryTimer = 0.f, Duty = -1.f, NetChange = 0.f, LastContent = -1.f, SmoothedFlow = -1.f, RetryTimer = 0.f;
+    float PointsEach = 0.f, CouponsEach = 0.f; // of the items on a sink's belt, on average
+    float RetryWait = 2.f, ContentTimer = 0.f, Produced = 0.f, Measured = 0.f;
+    /** Seconds since it was attached or loaded, and samples in a row that disagree with the alarm shown. */
+    float Age = 0.f;
+    int32 AlarmSamples = 0;
+};
+
+/** The sensor with a display of its own. */
+UCLASS()
+class HYPERMONITORS_API AHypermonitorsMonitor : public AHypermonitorsSensor
+{
+    GENERATED_BODY()
+  public:
+    AHypermonitorsMonitor();
+    virtual bool HasPanel() const override { return true; }
+};
+
+/** Lists sensors. */
+UCLASS()
+class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
+{
+    GENERATED_BODY()
+  public:
+    AHypermonitorsScreen();
+    virtual void PostSerializedFromBlueprint(bool bBlueprintWorld = false) override;
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
+    virtual void UpdateUseState_Implementation(AFGCharacterPlayer *Player, const FVector &At, UPrimitiveComponent *Hit, FUseState &State) override;
+    virtual bool IsUseable_Implementation() const override { return true; }
+    virtual bool ShouldBlockInteraction_Implementation(AFGCharacterPlayer *, const FHitResult &) const override { return false; }
+    virtual bool CanUseFactoryClipboard_Implementation() override { return true; }
+    virtual TSubclassOf<UObject> GetClipboardMappingClass_Implementation() override;
+    virtual UFGFactoryClipboardSettings *CopySettings_Implementation() override;
+    virtual bool PasteSettings_Implementation(UFGFactoryClipboardSettings *Settings, AFGPlayerController *Player) override;
+
+    /** From the hologram, before BeginPlay: on a floor it stands on legs. */
+    void SetStanding(bool bOnFloor) { bStanding = bOnFloor; }
+    const FHypermonitorsScreenSettings &GetSettings() const { return Settings; }
+    /** What it shows now, in order, without the totals. */
+    const TArray<FHypermonitorsRow> &GetRows() const { return Rows; }
+    /** Session ids of the picked sensors, in order; empty shows the whole network. */
+    const TArray<int32> &GetPicked() const { return PickedIds; }
+    /** Server. */
+    void Configure(FHypermonitorsScreenSettings NewSettings, const TArray<int32> &NewPicked);
+    /** Server, each second: builds Rows from the subsystem's sensors, and replicates them if something changed. */
+    void Rebuild();
+    /** Names of the legs' and frame's components, for the hologram. */
+    static const FName FrameName;
+    static const FName LegsName;
+    /** cm; and rows a page, columns. */
+    FVector2D Size = FVector2D(400.f, 300.f);
+    int32 RowsPerColumn = 9, Columns = 1;
+    /** Most rows ever sent. */
+    static constexpr int32 MaxRows = 96;
+
+  protected:
+    friend struct FHypermonitorsSelfTest;
+    void Refresh();
+    UFUNCTION()
+    void OnRep_Shown() { Refresh(); }
+    UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shown)
+    bool bStanding = false;
+    UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shown)
+    FHypermonitorsScreenSettings Settings;
+    /** References, so saves and Blueprints keep them right. */
+    UPROPERTY(SaveGame)
+    TArray<TObjectPtr<AHypermonitorsSensor>> Picked;
+    UPROPERTY(Replicated)
+    TArray<int32> PickedIds;
+    UPROPERTY(ReplicatedUsing = OnRep_Shown)
+    TArray<FHypermonitorsRow> Rows;
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UStaticMeshComponent> Frame;
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UStaticMeshComponent> Legs;
+    UPROPERTY(Transient)
+    TObjectPtr<UHypermonitorsDisplay> Display;
+};
+
+UCLASS()
+class HYPERMONITORS_API AHypermonitorsLargeScreen : public AHypermonitorsScreen
+{
+    GENERATED_BODY()
+  public:
+    AHypermonitorsLargeScreen();
+};

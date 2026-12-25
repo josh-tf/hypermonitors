@@ -1,0 +1,590 @@
+#include "HypermonitorsBuildings.h"
+#include "Buildables/FGBuildableCircuitSwitch.h"
+#include "Buildables/FGBuildableConveyorBelt.h"
+#include "Buildables/FGBuildableFactory.h"
+#include "Buildables/FGBuildablePipeline.h"
+#include "Buildables/FGBuildablePipelineAttachment.h"
+#include "Buildables/FGBuildablePowerPole.h"
+#include "Algo/StableSort.h"
+#include "Components/SplineComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "FGConveyorChainActor.h"
+#include "FGBlueprintFunctionLibrary.h"
+#include "FGCharacterPlayer.h"
+#include "FGPlayerController.h"
+#include "FGUseableInterface.h"
+#include "HypermonitorsDisplay.h"
+#include "HypermonitorsHologram.h"
+#include "HypermonitorsSubsystem.h"
+#include "HypermonitorsWidget.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/DelayedAutoRegister.h"
+#include "Net/UnrealNetwork.h"
+#include "Patching/NativeHookManager.h"
+#include "UObject/StrongObjectPtr.h"
+
+namespace HypermonitorsParts
+{
+/** Loaded once, by the class default objects, and kept: a load while a world streams in would stall the game. */
+template <typename T> T *Asset(const FString &Name)
+{
+    static TMap<FString, TStrongObjectPtr<UObject>> Loaded;
+    if (const TStrongObjectPtr<UObject> *Known = Loaded.Find(Name))
+        return Cast<T>(Known->Get());
+    T *Found = LoadObject<T>(nullptr, *FString::Printf(TEXT("/Hypermonitors/Models/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn);
+    if (!Found)
+    {
+#if WITH_EDITOR
+        // A build's first editor run is the one that imports them, and an error would fail it.
+        UE_LOG(LogHypermonitors, Warning, TEXT("No %s yet"), *Name);
+#else
+        UE_LOG(LogHypermonitors, Error, TEXT("Could not load %s; the building shows without it"), *Name);
+#endif
+    }
+    Loaded.Add(Name, TStrongObjectPtr<UObject>(Found));
+    return Found;
+}
+
+UStaticMesh *Mesh(const TCHAR *Name) { return Asset<UStaticMesh>(FString(TEXT("SM_Hypermonitors")) + Name); }
+
+/** Names of the light materials, by what they say. */
+const TCHAR *const Good = TEXT("Good"), *const Warn = TEXT("Warn"), *const Bad = TEXT("Bad"), *const Off = TEXT("Off");
+
+void SetLight(UStaticMeshComponent *Model, const TCHAR *Light)
+{
+    if (auto *Material = Asset<UMaterialInterface>(FString(TEXT("MI_HypermonitorsLight")) + Light))
+        Model->SetMaterialByName(TEXT("light"), Material);
+}
+
+void SetUp(UStaticMeshComponent *Model, USceneComponent *Root, const TCHAR *Name)
+{
+    Model->SetupAttachment(Root);
+    Model->SetStaticMesh(Mesh(Name));
+    Model->SetMobility(EComponentMobility::Static);
+    // Each is a draw of its own: none past 250 m, and no far shadows.
+    Model->LDMaxDrawDistance = Model->CachedMaxDrawDistance = 25000.f;
+    Model->bCastFarShadow = false;
+}
+
+void Show(UStaticMeshComponent *Model, bool bShown)
+{
+    const FName Profile = bShown ? TEXT("BlockAll") : TEXT("NoCollision");
+    if (Model->GetVisibleFlag() != bShown)
+        Model->SetVisibility(bShown);
+    if (Model->GetCollisionProfileName() != Profile)
+        Model->SetCollisionProfileName(Profile);
+}
+
+const USplineComponent *LineOf(const AFGBuildable *Building)
+{
+    if (const auto *Belt = Cast<AFGBuildableConveyorBelt>(Building))
+        return Belt->GetSplineComponent();
+    const auto *Pipe = Cast<AFGBuildablePipeline>(Building);
+    return Pipe ? Pipe->GetSplineComponent() : nullptr;
+}
+
+#if !WITH_EDITOR
+// The game takes a belt's monitors down with it, also when the belt is only being upgraded. Ours stay, and find the new one.
+FDelayedAutoRegisterHelper KeepSensors(EDelayedRegisterRunPhase::EndOfEngineInit, [] {
+    AFGBuildableConveyorBase *Belt = GetMutableDefault<AFGBuildableConveyorBelt>();
+    SUBSCRIBE_METHOD_VIRTUAL_AFTER(AFGBuildableConveyorBase::GetChildDismantleActors_Implementation, Belt,
+                                   [](const AFGBuildableConveyorBase *, TArray<AActor *> &Children) {
+                                       Children.RemoveAll([](const AActor *Child) { return Child && Child->IsA<AHypermonitorsSensor>(); });
+                                   });
+});
+#endif
+
+/** Unreal compares replicated strings without case, so "iron" to "Iron" would never reach the players: a space at the end makes it differ. */
+void Respell(FString &New, const FString &Old)
+{
+    if (New.Equals(Old, ESearchCase::IgnoreCase) && !New.Equals(Old))
+        New.AppendChar(' ');
+}
+} // namespace HypermonitorsParts
+
+// --- Sensors ---------------------------------------------------------------------------------------------------------------
+
+AHypermonitorsSensor::AHypermonitorsSensor() : AHypermonitorsSensor(false)
+{
+    mDisplayName = NSLOCTEXT("Hypermonitors", "BuildingSensor", "Sensor");
+    mDescription = NSLOCTEXT("Hypermonitors", "BuildingSensorDescription",
+                             "Reads the belt, pipe, machine, storage or power pole it is on. Its light shows how it is doing, and screens list it.");
+}
+
+AHypermonitorsSensor::AHypermonitorsSensor(bool bPanel)
+{
+    bReplicates = true;
+    mIsUseable = true;
+    mInteractWidgetSoftClass = UHypermonitorsSensorWindow::StaticClass();
+    mHologramClass = AHypermonitorsSensorHologram::StaticClass();
+    mAllowColoring = true;
+    mAllowPatterning = true;
+    mShouldApplyCustomizationData = true;
+    if (!RootComponent)
+        SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("HypermonitorsRoot")));
+    if (bPanel)
+        for (const auto &[How, Name] : {TPair<EHypermonitorsMount, const TCHAR *>(EHypermonitorsMount::Belt, TEXT("PanelBelt")),
+                                        TPair<EHypermonitorsMount, const TCHAR *>(EHypermonitorsMount::Pipe, TEXT("PanelPipe")),
+                                        TPair<EHypermonitorsMount, const TCHAR *>(EHypermonitorsMount::Wall, TEXT("PanelWall")),
+                                        TPair<EHypermonitorsMount, const TCHAR *>(EHypermonitorsMount::Stand, TEXT("PanelStand"))})
+        {
+            auto *Model = CreateDefaultSubobject<UStaticMeshComponent>(MountComponent(How));
+            HypermonitorsParts::SetUp(Model, RootComponent, Name);
+            Models.Add(Model); // by EHypermonitorsMount
+        }
+    else
+    {
+        auto *Model = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ModelSensor"));
+        HypermonitorsParts::SetUp(Model, RootComponent, TEXT("Sensor"));
+        Models.Add(Model);
+    }
+    ShowModel();
+}
+
+AHypermonitorsMonitor::AHypermonitorsMonitor() : Super(true)
+{
+    mDisplayName = NSLOCTEXT("Hypermonitors", "BuildingMonitor", "Inline Monitor");
+    mDescription = NSLOCTEXT("Hypermonitors", "BuildingMonitorDescription",
+                             "Reads the belt, pipe, machine, storage or power pole it is on, and shows it on its own display. Screens list it too.");
+}
+
+FName AHypermonitorsSensor::MountComponent(EHypermonitorsMount How)
+{
+    switch (How)
+    {
+    case EHypermonitorsMount::Belt:
+        return TEXT("ModelBelt");
+    case EHypermonitorsMount::Pipe:
+        return TEXT("ModelPipe");
+    case EHypermonitorsMount::Wall:
+        return TEXT("ModelWall");
+    default:
+        return TEXT("ModelStand");
+    }
+}
+
+void AHypermonitorsSensor::ShowModel()
+{
+    for (int32 Index = 0; Index < Models.Num(); ++Index)
+        if (Models[Index])
+            HypermonitorsParts::Show(Models[Index], Models.Num() == 1 || Index == int32(Mount));
+}
+
+void AHypermonitorsSensor::PostSerializedFromBlueprint(bool bBlueprintWorld)
+{
+    Super::PostSerializedFromBlueprint(bBlueprintWorld);
+    ShowModel(); // a Blueprint's preview copies buildings that never begin play
+}
+
+void AHypermonitorsSensor::BeginPlay()
+{
+    ShowModel(); // before the game works out its bounds from what is solid
+    // The parent counts what passes on a belt, and on the server takes itself down without one.
+    if (HasAuthority() && !IsValid(mSnappedSplineBuildable) && IsValid(Target))
+        SetSnappedSplineBuildable(Target);
+    if (!HasAuthority() || IsValid(mSnappedSplineBuildable))
+        Super::BeginPlay();
+    else
+    {
+        AFGBuildable::BeginPlay();
+        UFGBlueprintFunctionLibrary::AddStaticSignificance(this);
+    }
+    if (HasAuthority())
+    {
+        if (!IsValid(Target))
+            Target = mSnappedSplineBuildable;
+        if (auto *Subsystem = AHypermonitorsSubsystem::Get(this))
+            Subsystem->Add(this);
+    }
+    Refresh();
+}
+
+void AHypermonitorsSensor::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (HasAuthority())
+        if (auto *Subsystem = AHypermonitorsSubsystem::Get(this))
+            Subsystem->Remove(this);
+    Super::EndPlay(Reason);
+}
+
+void AHypermonitorsSensor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AHypermonitorsSensor, Mount);
+    DOREPLIFETIME(AHypermonitorsSensor, Settings);
+    DOREPLIFETIME(AHypermonitorsSensor, Reading);
+}
+
+void AHypermonitorsSensor::Attach(AFGBuildable *To, EHypermonitorsMount How)
+{
+    Mount = How;
+    Target = To;
+    SetSnappedSplineBuildable(To);
+}
+
+void AHypermonitorsSensor::SetSnappedSplineBuildable(AFGBuildable *Buildable)
+{
+    if (!Cast<AFGBuildableConveyorBelt>(Buildable))
+        return; // the parent takes nothing else, and crashes on it
+    Super::SetSnappedSplineBuildable(Buildable);
+    if (KindOf(Target) != EHypermonitorsKind::Sink) // that one only counts on the belt
+        Target = Buildable;
+}
+
+void AHypermonitorsSensor::RememberTarget()
+{
+    TargetKind = KindOf(Target);
+    const USplineComponent *Line = HypermonitorsParts::LineOf(Target);
+    Anchor = GetActorTransform().InverseTransformPosition(Line ? Line->FindLocationClosestToWorldLocation(GetActorLocation(), ESplineCoordinateSpace::World)
+                                                              : Target->GetCachedBounds().GetCenter()); // a neighbour doesn't stand there
+}
+
+void AHypermonitorsSensor::Enlist(AFGBuildableConveyorBase *Belt, bool bOn)
+{
+    // What its RegisterThroughputMonitor and UnregisterThroughputMonitor do: the modding project's release builds lack both.
+    AFGConveyorChainActor *Chain = Belt->GetConveyorChainActor();
+    if (bOn)
+    {
+        Belt->mAttachedThroughputMonitors.AddUnique(this);
+        if (Chain)
+            Chain->RegisterConveyorMonitor(this);
+    }
+    else
+    {
+        Belt->mAttachedThroughputMonitors.Remove(this);
+        if (Chain)
+            Chain->UnregisterConveyorMonitor(this);
+    }
+    Belt->FlushNetDormancy();
+}
+
+void AHypermonitorsSensor::FindTarget()
+{
+    // Let go of the old belt first.
+    if (IsValid(mConveyorBase))
+        Enlist(mConveyorBase, false);
+    mConveyorBase = nullptr;
+    mSnappedSplineBuildable = nullptr;
+
+    TArray<UClass *> Classes;
+    if (TargetKind == EHypermonitorsKind::Belt)
+        Classes = {AFGBuildableConveyorBelt::StaticClass()};
+    else if (TargetKind == EHypermonitorsKind::Pipe) // a junction put in where a pipe was reads the same flow
+        Classes = {AFGBuildablePipeline::StaticClass(), AFGBuildablePipelineAttachment::StaticClass()};
+    else if (TargetKind == EHypermonitorsKind::Grid)
+        Classes = {AFGBuildablePowerPole::StaticClass(), AFGBuildableCircuitSwitch::StaticClass()};
+    else
+        Classes = {AFGBuildableFactory::StaticClass()};
+
+    const FVector At = GetActorTransform().TransformPosition(Anchor);
+    AFGBuildable *Found = nullptr;
+    double Nearest = TNumericLimits<double>::Max();
+    // ponytail: a walk over every building of the kind; Sample backs off to one each 30 s for a target that never comes back.
+    for (UClass *Class : Classes)
+        for (TActorIterator<AFGBuildable> It(GetWorld(), Class); It; ++It)
+        {
+            if (!It->HasActorBegunPlay() || It->GetIsDismantled() || It->IsAboutToBeDismantled() || KindOf(*It) != TargetKind)
+                continue;
+            double Away = 0.;
+            if (const USplineComponent *Line = HypermonitorsParts::LineOf(*It))
+            {
+                if (FVector::Dist(It->GetActorLocation(), At) > Line->GetSplineLength() + 40.)
+                    continue;
+                Away = FVector::Dist(Line->FindLocationClosestToWorldLocation(At, ESplineCoordinateSpace::World), At);
+                if (Away > 40.)
+                    continue;
+            }
+            else
+            {
+                const FBox Bounds = It->GetCachedBounds();
+                if (!Bounds.ExpandBy(30.).IsInside(At))
+                    continue;
+                Away = FVector::Dist(Bounds.GetCenter(), At);
+            }
+            if (Away < Nearest)
+            {
+                Nearest = Away;
+                Found = *It;
+            }
+        }
+    if (!Found)
+        return;
+    Target = Found;
+    RetryTimer = 0.f;
+    RetryWait = 2.f;
+    Age = 0.f;
+    Duty = LastContent = -1.f;
+    if (auto *Belt = Cast<AFGBuildableConveyorBelt>(Found))
+    {
+        SetSnappedSplineBuildable(Belt);
+        InitializeOffset(true);
+        Enlist(Belt, true);
+    }
+}
+
+void AHypermonitorsSensor::Configure(FHypermonitorsSensorSettings NewSettings)
+{
+    if (!HasAuthority())
+        return;
+    NewSettings.Clean();
+    HypermonitorsParts::Respell(NewSettings.Name, Settings.Name);
+    Settings = MoveTemp(NewSettings);
+    FlushNetDormancy();
+    Refresh();
+}
+
+FHypermonitorsRow AHypermonitorsSensor::ToRow() const
+{
+    FHypermonitorsRow Row;
+    Row.Id = SessionId;
+    Row.Name = Settings.Name;
+    Row.Network = Settings.Network;
+    Row.Reading = Reading;
+    return Row;
+}
+
+void AHypermonitorsSensor::Refresh()
+{
+    if (GetNetMode() == NM_DedicatedServer || !HasActorBegunPlay())
+        return;
+    ShowModel();
+    using namespace HypermonitorsParts;
+    const TCHAR *Light = Reading.Alarm != EHypermonitorsAlarm::None || Reading.Status == EHypermonitorsStatus::NoPower ? Bad
+                         : Reading.Kind == EHypermonitorsKind::None                                                    ? Off
+                         : Reading.IsStopped()                                                                         ? Warn
+                                                                                                                       : Good;
+    for (UStaticMeshComponent *Model : Models)
+        if (Model)
+            SetLight(Model, Light);
+    if (!HasPanel())
+        return;
+    if (Displays.IsEmpty())
+    {
+        // docs/design.md, "Axes", and half a centimetre in front of it.
+        const bool bBelt = Mount == EHypermonitorsMount::Belt, bWall = Mount == EHypermonitorsMount::Wall;
+        const double Out = (bBelt ? 118. : bWall ? 12. : 8.) + 0.5;
+        const double Up = bBelt ? 60. : Mount == EHypermonitorsMount::Pipe ? 145. : bWall ? 0. : 120.;
+        const FVector2D Size(140., 70.);
+        Displays.Add(UHypermonitorsDisplay::Make(this, FVector(0., Out, Up), 0.f, Size, 4000.f));
+        if (!bWall)
+            Displays.Add(UHypermonitorsDisplay::Make(this, FVector(0., -Out, Up), 180.f, Size, 4000.f));
+    }
+    for (UHypermonitorsDisplay *Display : Displays)
+        if (Display)
+            Display->ShowSensor(Settings.Name, Reading);
+}
+
+void AHypermonitorsSensor::ApplyCustomizationData_Native(const FFactoryCustomizationData &Data)
+{
+    Super::ApplyCustomizationData_Native(Data);
+    Refresh();
+}
+
+void AHypermonitorsSensor::OnBuildEffectFinished()
+{
+    Super::OnBuildEffectFinished();
+    Refresh();
+}
+
+void AHypermonitorsSensor::UpdateUseState_Implementation(AFGCharacterPlayer *, const FVector &, UPrimitiveComponent *, FUseState &State)
+{
+    State.SetUseState(UFGUseState_Valid::StaticClass());
+}
+
+FText AHypermonitorsSensor::GetLookAtDecription_Implementation(AFGCharacterPlayer *Player, const FUseState &State) const
+{
+    // The game's prompt first: its key only draws in at the start of the block.
+    TArray<FString> Lines = {Super::GetLookAtDecription_Implementation(Player, State).ToString(), HypermonitorsText::Name(Settings.Name, Reading).ToString()};
+    if (Reading.Kind != EHypermonitorsKind::None)
+        Lines.Add(HypermonitorsText::Value(Reading).ToString());
+    Lines.Add(HypermonitorsText::Detail(Reading).ToString());
+    Lines.RemoveAll([](const FString &Line) { return Line.IsEmpty(); });
+    return FText::FromString(FString::Join(Lines, TEXT("\n")));
+}
+
+TSubclassOf<UObject> AHypermonitorsSensor::GetClipboardMappingClass_Implementation() { return AHypermonitorsSensor::StaticClass(); }
+
+UFGFactoryClipboardSettings *AHypermonitorsSensor::CopySettings_Implementation()
+{
+    auto *Copy = NewObject<UHypermonitorsSensorClipboard>();
+    Copy->Settings = Settings;
+    return Copy;
+}
+
+bool AHypermonitorsSensor::PasteSettings_Implementation(UFGFactoryClipboardSettings *Pasted, AFGPlayerController *Player)
+{
+    const auto *Copy = Cast<UHypermonitorsSensorClipboard>(Pasted);
+    auto *Remote = UHypermonitorsRemoteCallObject::Of(Player);
+    if (!Copy || !Remote)
+        return false;
+    FHypermonitorsSensorSettings New = Copy->Settings;
+    New.Name = Settings.Name; // two sensors of one name would only confuse
+    Remote->Server_ConfigureSensor(this, New);
+    return true;
+}
+
+// --- Screens ---------------------------------------------------------------------------------------------------------------
+
+const FName AHypermonitorsScreen::FrameName(TEXT("ModelFrame")), AHypermonitorsScreen::LegsName(TEXT("ModelLegs"));
+
+AHypermonitorsScreen::AHypermonitorsScreen()
+{
+    bReplicates = true;
+    mIsUseable = true;
+    mInteractWidgetSoftClass = UHypermonitorsScreenWindow::StaticClass();
+    mHologramClass = AHypermonitorsScreenHologram::StaticClass();
+    mAllowColoring = true;
+    mAllowPatterning = true;
+    mShouldApplyCustomizationData = true;
+    mDisplayName = NSLOCTEXT("Hypermonitors", "BuildingScreen", "Monitor Screen");
+    mDescription = NSLOCTEXT("Hypermonitors", "BuildingScreenDescription", "Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor.");
+    if (!RootComponent)
+        SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("HypermonitorsRoot")));
+    Frame = CreateDefaultSubobject<UStaticMeshComponent>(FrameName);
+    HypermonitorsParts::SetUp(Frame, RootComponent, TEXT("Screen"));
+    HypermonitorsParts::Show(Frame, true);
+    Legs = CreateDefaultSubobject<UStaticMeshComponent>(LegsName);
+    HypermonitorsParts::SetUp(Legs, RootComponent, TEXT("ScreenLegs"));
+    HypermonitorsParts::Show(Legs, false);
+}
+
+AHypermonitorsLargeScreen::AHypermonitorsLargeScreen()
+{
+    mDisplayName = NSLOCTEXT("Hypermonitors", "BuildingLargeScreen", "Large Monitor Screen");
+    Size = FVector2D(800., 400.);
+    RowsPerColumn = 12;
+    Columns = 2;
+    Frame->SetStaticMesh(HypermonitorsParts::Mesh(TEXT("ScreenLarge")));
+    Legs->SetStaticMesh(HypermonitorsParts::Mesh(TEXT("ScreenLargeLegs")));
+}
+
+void AHypermonitorsScreen::PostSerializedFromBlueprint(bool bBlueprintWorld)
+{
+    Super::PostSerializedFromBlueprint(bBlueprintWorld);
+    HypermonitorsParts::Show(Legs, bStanding);
+}
+
+void AHypermonitorsScreen::BeginPlay()
+{
+    HypermonitorsParts::Show(Legs, bStanding); // before the game works out its bounds from what is solid
+    Super::BeginPlay();
+    if (HasAuthority())
+        if (auto *Subsystem = AHypermonitorsSubsystem::Get(this))
+            Subsystem->Add(this);
+    Refresh();
+}
+
+void AHypermonitorsScreen::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (HasAuthority())
+        if (auto *Subsystem = AHypermonitorsSubsystem::Get(this))
+            Subsystem->Remove(this);
+    Super::EndPlay(Reason);
+}
+
+void AHypermonitorsScreen::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AHypermonitorsScreen, bStanding);
+    DOREPLIFETIME(AHypermonitorsScreen, Settings);
+    DOREPLIFETIME(AHypermonitorsScreen, PickedIds);
+    DOREPLIFETIME(AHypermonitorsScreen, Rows);
+}
+
+void AHypermonitorsScreen::Configure(FHypermonitorsScreenSettings NewSettings, const TArray<int32> &NewPicked)
+{
+    const AHypermonitorsSubsystem *Subsystem = AHypermonitorsSubsystem::Get(this);
+    if (!HasAuthority() || !Subsystem)
+        return;
+    NewSettings.Clean();
+    HypermonitorsParts::Respell(NewSettings.Title, Settings.Title);
+    Settings = MoveTemp(NewSettings);
+    Picked.Reset();
+    for (int32 Index = 0; Index < NewPicked.Num() && Index < MaxRows; ++Index)
+        if (AHypermonitorsSensor *Sensor = Subsystem->Find(NewPicked[Index]))
+            Picked.AddUnique(Sensor);
+    FlushNetDormancy();
+    Rebuild();
+    Refresh();
+}
+
+void AHypermonitorsScreen::Rebuild()
+{
+    const AHypermonitorsSubsystem *Subsystem = AHypermonitorsSubsystem::Get(this);
+    if (!HasAuthority() || !Subsystem)
+        return;
+    Picked.RemoveAll([](const AHypermonitorsSensor *Sensor) { return !IsValid(Sensor); });
+    TArray<const AHypermonitorsSensor *> Shown;
+    TArray<int32> Ids;
+    for (const AHypermonitorsSensor *Sensor : Picked)
+    {
+        Ids.Add(Sensor->SessionId);
+        Shown.Add(Sensor);
+    }
+    if (Shown.IsEmpty())
+        for (const AHypermonitorsSensor *Sensor : Subsystem->GetSensors())
+            if (IsValid(Sensor) && (Settings.bAllNetworks || Sensor->GetSettings().Network.Equals(Settings.Network, ESearchCase::IgnoreCase)))
+                Shown.Add(Sensor);
+    if (Settings.bAlarmsFirst)
+        Algo::StableSortBy(Shown, [](const AHypermonitorsSensor *Sensor) { return Sensor->GetReading().Alarm == EHypermonitorsAlarm::None; });
+    if (Shown.Num() > MaxRows)
+        Shown.SetNum(MaxRows);
+
+    bool bChanged = Ids != PickedIds || Shown.Num() != Rows.Num();
+    for (int32 Index = 0; !bChanged && Index < Rows.Num(); ++Index)
+    {
+        const FHypermonitorsRow &Row = Rows[Index];
+        const FHypermonitorsSensorSettings &Now = Shown[Index]->GetSettings();
+        bChanged = Row.Id != Shown[Index]->SessionId || !Row.Name.Equals(Now.Name) || !Row.Network.Equals(Now.Network) || Row.Reading.DiffersFrom(Shown[Index]->GetReading());
+    }
+    if (!bChanged)
+        return;
+    PickedIds = MoveTemp(Ids);
+    Rows.Reset();
+    for (const AHypermonitorsSensor *Sensor : Shown)
+        Rows.Add(Sensor->ToRow());
+    FlushNetDormancy();
+    Refresh();
+}
+
+void AHypermonitorsScreen::Refresh()
+{
+    if (GetNetMode() == NM_DedicatedServer || !HasActorBegunPlay())
+        return;
+    using namespace HypermonitorsParts;
+    Show(Legs, bStanding);
+    const bool bAlarm = Rows.ContainsByPredicate([](const FHypermonitorsRow &Row) { return Row.Reading.Alarm != EHypermonitorsAlarm::None; });
+    SetLight(Frame, bAlarm ? Bad : Rows.IsEmpty() ? Off : Good);
+    // The model's frame is 10 cm wide and its face 14 cm out from the wall.
+    if (!Display)
+        Display = UHypermonitorsDisplay::Make(this, FVector(0., 14.5, 0.), 0.f, Size - FVector2D(20., 20.), float(Size.X * 15.));
+    if (Display)
+        Display->ShowScreen(Settings, Rows, RowsPerColumn, Columns);
+}
+
+void AHypermonitorsScreen::UpdateUseState_Implementation(AFGCharacterPlayer *, const FVector &, UPrimitiveComponent *, FUseState &State)
+{
+    State.SetUseState(UFGUseState_Valid::StaticClass());
+}
+
+TSubclassOf<UObject> AHypermonitorsScreen::GetClipboardMappingClass_Implementation() { return AHypermonitorsScreen::StaticClass(); }
+
+UFGFactoryClipboardSettings *AHypermonitorsScreen::CopySettings_Implementation()
+{
+    auto *Copy = NewObject<UHypermonitorsScreenClipboard>();
+    Copy->Settings = Settings;
+    Copy->Picked = PickedIds;
+    return Copy;
+}
+
+bool AHypermonitorsScreen::PasteSettings_Implementation(UFGFactoryClipboardSettings *Pasted, AFGPlayerController *Player)
+{
+    const auto *Copy = Cast<UHypermonitorsScreenClipboard>(Pasted);
+    auto *Remote = UHypermonitorsRemoteCallObject::Of(Player);
+    if (!Copy || !Remote)
+        return false;
+    Remote->Server_ConfigureScreen(this, Copy->Settings, Copy->Picked);
+    return true;
+}

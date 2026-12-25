@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="#f5f6f8">
+  <!-- Hypermonitors' symbol in the mod list: bars on a monitor. Rendered to Hypermonitors/Resources/Icon128.png (docs/models.md). -->
+  <path fill-rule="evenodd" d="M16 14H112Q120 14 120 22V87Q120 95 112 95H16Q8 95 8 87V22Q8 14 16 14ZM19 25V84H109V25Z"/>
+  <path d="M28 60H42V77H28ZM48 50H62V77H48ZM68 56H82V77H68ZM88 38H102V77H88Z"/>
+  <path d="M55 95H73V108H92V119H36V108H55Z"/>
+</svg>
