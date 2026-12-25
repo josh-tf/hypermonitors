@@ -4,7 +4,7 @@
 
 An unofficial [Satisfactory](https://www.satisfactorygame.com/) mod that shows what your factory is doing. Put a monitor on a belt, pipe, machine, storage container or power pole and read its flow, stock or power on the spot. Build a screen and it lists all of them in one place, with alarms for the lines that need you.
 
-Built for Satisfactory 1.2.6 (CL520140) with SML 3.12.1. Windows client, plus Windows and Linux dedicated servers. In development, not released yet.
+Built for Satisfactory 1.2.6 (CL520140) with SML 3.12.1. Windows client, plus Windows and Linux dedicated servers. In beta.
 
 ## Get started
 
