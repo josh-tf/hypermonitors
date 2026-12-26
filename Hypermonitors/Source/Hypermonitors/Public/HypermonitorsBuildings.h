@@ -174,7 +174,8 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     /** Session ids of the picked sensors, in order; empty shows the whole network. */
     const TArray<int32> &GetPicked() const { return PickedIds; }
     /** Server. */
-    void Configure(FHypermonitorsScreenSettings NewSettings, const TArray<int32> &NewPicked);
+    void Configure(FHypermonitorsScreenSettings NewSettings, const TArray<int32> &NewPicked, TArray<FHypermonitorsTile> NewTiles = {});
+    const TArray<FHypermonitorsTile> &GetTiles() const { return Tiles; }
     /** Server, each second: builds Rows from the subsystem's sensors, and replicates them if something changed. */
     void Rebuild();
     /** Names of the legs' and frame's components, for the hologram. */
@@ -183,13 +184,20 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     /** cm; and rows a page, columns. */
     FVector2D Size = FVector2D(400.f, 300.f);
     int32 RowsPerColumn = 9, Columns = 1;
+    /** The Board layout's places across and down. */
+    FIntPoint Grid = FIntPoint(4, 3);
     /** Most rows ever sent. */
     static constexpr int32 MaxRows = 96;
     // ponytail: only the first rows send their graph, a quarter of a kB each every 10 s; later ones show the reading.
-    static constexpr int32 MaxGraphs = 16;
+    static constexpr int32 MaxGraphs = 32;
+    /** Sorted by numbers, rows trade places this often at most, or they would dance. */
+    static constexpr double SortSeconds = 10.;
 
   protected:
     friend struct FHypermonitorsSelfTest;
+    /** For the other sizes' constructors. */
+    void Shape(const TCHAR *Model, const FVector2D &InSize, int32 InRowsPerColumn, int32 InColumns, const FIntPoint &InGrid);
+    void SortShown(TArray<const AHypermonitorsSensor *> &Shown);
     void Refresh();
     UFUNCTION()
     void OnRep_Shown() { Refresh(); }
@@ -204,6 +212,13 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     TArray<int32> PickedIds;
     UPROPERTY(ReplicatedUsing = OnRep_Shown)
     TArray<FHypermonitorsRow> Rows;
+    /** The Board layout; kept while another one is chosen. */
+    UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shown)
+    TArray<FHypermonitorsTile> Tiles;
+    /** Sensors past MaxRows. */
+    UPROPERTY(ReplicatedUsing = OnRep_Shown)
+    int32 LeftOut = 0;
+    double SortedAt = -SortSeconds;
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> Frame;
     UPROPERTY(VisibleAnywhere)
@@ -218,4 +233,28 @@ class HYPERMONITORS_API AHypermonitorsLargeScreen : public AHypermonitorsScreen
     GENERATED_BODY()
   public:
     AHypermonitorsLargeScreen();
+};
+
+UCLASS()
+class HYPERMONITORS_API AHypermonitorsHugeScreen : public AHypermonitorsScreen
+{
+    GENERATED_BODY()
+  public:
+    AHypermonitorsHugeScreen();
+};
+
+UCLASS()
+class HYPERMONITORS_API AHypermonitorsGiantScreen : public AHypermonitorsScreen
+{
+    GENERATED_BODY()
+  public:
+    AHypermonitorsGiantScreen();
+};
+
+UCLASS()
+class HYPERMONITORS_API AHypermonitorsStripScreen : public AHypermonitorsScreen
+{
+    GENERATED_BODY()
+  public:
+    AHypermonitorsStripScreen();
 };

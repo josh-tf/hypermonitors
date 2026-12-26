@@ -15,6 +15,7 @@
 #include "FGCharacterPlayer.h"
 #include "FGPlayerController.h"
 #include "FGUseableInterface.h"
+#include "HypermonitorsBoard.h"
 #include "HypermonitorsDisplay.h"
 #include "HypermonitorsHologram.h"
 #include "HypermonitorsSubsystem.h"
@@ -476,14 +477,37 @@ AHypermonitorsScreen::AHypermonitorsScreen()
     HypermonitorsParts::Show(Legs, false);
 }
 
+void AHypermonitorsScreen::Shape(const TCHAR *Model, const FVector2D &InSize, int32 InRowsPerColumn, int32 InColumns, const FIntPoint &InGrid)
+{
+    Size = InSize;
+    RowsPerColumn = InRowsPerColumn;
+    Columns = InColumns;
+    Grid = InGrid;
+    Frame->SetStaticMesh(HypermonitorsParts::Mesh(Model));
+    Legs->SetStaticMesh(HypermonitorsParts::Mesh(*(FString(Model) + TEXT("Legs"))));
+    for (UStaticMeshComponent *Each : {Frame.Get(), Legs.Get()}) // seen from as far as its display is
+        Each->LDMaxDrawDistance = Each->CachedMaxDrawDistance = FMath::Max(25000.f, float(Size.X * 20.));
+}
+
 AHypermonitorsLargeScreen::AHypermonitorsLargeScreen()
 {
     mDisplayName = NSLOCTEXT("Hypermonitors", "BuildingLargeScreen", "Large Monitor Screen");
-    Size = FVector2D(800., 400.);
-    RowsPerColumn = 12;
-    Columns = 2;
-    Frame->SetStaticMesh(HypermonitorsParts::Mesh(TEXT("ScreenLarge")));
-    Legs->SetStaticMesh(HypermonitorsParts::Mesh(TEXT("ScreenLargeLegs")));
+    Shape(TEXT("ScreenLarge"), FVector2D(800., 400.), 12, 2, FIntPoint(8, 4));
+}
+AHypermonitorsHugeScreen::AHypermonitorsHugeScreen()
+{
+    mDisplayName = NSLOCTEXT("Hypermonitors", "BuildingHugeScreen", "Huge Monitor Screen");
+    Shape(TEXT("ScreenHuge"), FVector2D(1600., 800.), 24, 3, FIntPoint(12, 6));
+}
+AHypermonitorsGiantScreen::AHypermonitorsGiantScreen()
+{
+    mDisplayName = NSLOCTEXT("Hypermonitors", "BuildingGiantScreen", "Giant Monitor Screen");
+    Shape(TEXT("ScreenGiant"), FVector2D(3200., 1600.), 24, 3, FIntPoint(12, 6));
+}
+AHypermonitorsStripScreen::AHypermonitorsStripScreen()
+{
+    mDisplayName = NSLOCTEXT("Hypermonitors", "BuildingStripScreen", "Strip Monitor Screen");
+    Shape(TEXT("ScreenStrip"), FVector2D(800., 100.), 3, 2, FIntPoint(12, 1));
 }
 
 void AHypermonitorsScreen::PostSerializedFromBlueprint(bool bBlueprintWorld)
@@ -517,9 +541,11 @@ void AHypermonitorsScreen::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> 
     DOREPLIFETIME(AHypermonitorsScreen, Settings);
     DOREPLIFETIME(AHypermonitorsScreen, PickedIds);
     DOREPLIFETIME(AHypermonitorsScreen, Rows);
+    DOREPLIFETIME(AHypermonitorsScreen, Tiles);
+    DOREPLIFETIME(AHypermonitorsScreen, LeftOut);
 }
 
-void AHypermonitorsScreen::Configure(FHypermonitorsScreenSettings NewSettings, const TArray<int32> &NewPicked)
+void AHypermonitorsScreen::Configure(FHypermonitorsScreenSettings NewSettings, const TArray<int32> &NewPicked, TArray<FHypermonitorsTile> NewTiles)
 {
     const AHypermonitorsSubsystem *Subsystem = AHypermonitorsSubsystem::Get(this);
     if (!HasAuthority() || !Subsystem)
@@ -531,9 +557,50 @@ void AHypermonitorsScreen::Configure(FHypermonitorsScreenSettings NewSettings, c
     for (int32 Index = 0; Index < NewPicked.Num() && Index < MaxRows; ++Index)
         if (AHypermonitorsSensor *Sensor = Subsystem->Find(NewPicked[Index]))
             Picked.AddUnique(Sensor);
+    HypermonitorsBoard::Clean(NewTiles, Grid);
+    NewTiles.RemoveAll([Subsystem](FHypermonitorsTile &Tile) {
+        Tile.Sensor = Tile.Kind == EHypermonitorsTile::Sensor ? Subsystem->Find(Tile.Id) : nullptr;
+        return Tile.Kind == EHypermonitorsTile::Sensor && !Tile.Sensor;
+    });
+    for (int32 Index = 0; Index < NewTiles.Num() && Index < Tiles.Num(); ++Index)
+        HypermonitorsParts::Respell(NewTiles[Index].Text, Tiles[Index].Text);
+    Tiles = MoveTemp(NewTiles);
+    SortedAt = -SortSeconds;
     FlushNetDormancy();
     Rebuild();
     Refresh();
+}
+
+void AHypermonitorsScreen::SortShown(TArray<const AHypermonitorsSensor *> &Shown)
+{
+    using enum EHypermonitorsSort;
+    const EHypermonitorsSort By = Settings.Sort;
+    if (By != Name && By != Type)
+    {
+        // Between sorts everything keeps its place; new ones go last.
+        const double Now = GetWorld()->GetTimeSeconds();
+        const bool bKeep = Now - SortedAt < SortSeconds;
+        if (!bKeep)
+            SortedAt = Now;
+        TMap<int32, int32> Places;
+        for (int32 Index = 0; bKeep && Index < Rows.Num(); ++Index)
+            Places.Add(Rows[Index].Id, Index);
+        Algo::StableSortBy(Shown, [By, bKeep, &Places](const AHypermonitorsSensor *Sensor) {
+            const FHypermonitorsReading &Of = Sensor->GetReading();
+            const int32 *Place = Places.Find(Sensor->SessionId);
+            if (bKeep)
+                return Place ? float(*Place) : MAX_flt;
+            const bool bShare = By == Fullest || By == Emptiest;
+            const float Number = bShare ? Of.Share() : Of.Value;
+            if (Of.Kind == EHypermonitorsKind::None || (bShare && Number < 0.f)) // nothing to go by: last
+                return MAX_flt;
+            return By == Highest || By == Fullest ? -Number : Number;
+        });
+    }
+    else if (By == Type)
+        Algo::StableSortBy(Shown, [](const AHypermonitorsSensor *Sensor) { return Sensor->GetReading().Kind == EHypermonitorsKind::None ? MAX_uint8 : uint8(Sensor->GetReading().Kind); });
+    if (Settings.bAlarmsFirst && Settings.Layout != EHypermonitorsLayout::Board) // a Board's lists do that each for itself
+        Algo::StableSortBy(Shown, [](const AHypermonitorsSensor *Sensor) { return Sensor->GetReading().Alarm == EHypermonitorsAlarm::None; });
 }
 
 void AHypermonitorsScreen::Rebuild()
@@ -541,40 +608,72 @@ void AHypermonitorsScreen::Rebuild()
     const AHypermonitorsSubsystem *Subsystem = AHypermonitorsSubsystem::Get(this);
     if (!HasAuthority() || !Subsystem)
         return;
+    const auto OnNetwork = [](const AHypermonitorsSensor *Sensor, const FString &Network) { return Sensor->GetSettings().Network.TrimEnd().Equals(Network.TrimEnd(), ESearchCase::IgnoreCase); };
     Picked.RemoveAll([](const AHypermonitorsSensor *Sensor) { return !IsValid(Sensor); });
-    TArray<const AHypermonitorsSensor *> Shown;
     TArray<int32> Ids;
     for (const AHypermonitorsSensor *Sensor : Picked)
-    {
         Ids.Add(Sensor->SessionId);
-        Shown.Add(Sensor);
-    }
-    if (Shown.IsEmpty())
-        for (const AHypermonitorsSensor *Sensor : Subsystem->GetSensors())
-            if (IsValid(Sensor) && (Settings.bAllNetworks || Sensor->GetSettings().Network.Equals(Settings.Network, ESearchCase::IgnoreCase)))
-                Shown.Add(Sensor);
-    if (Settings.bAlarmsFirst)
-        Algo::StableSortBy(Shown, [](const AHypermonitorsSensor *Sensor) { return Sensor->GetReading().Alarm == EHypermonitorsAlarm::None; });
-    if (Shown.Num() > MaxRows)
-        Shown.SetNum(MaxRows);
+    bool bChanged = Tiles.RemoveAll([](const FHypermonitorsTile &Tile) { return Tile.Kind == EHypermonitorsTile::Sensor && !IsValid(Tile.Sensor); }) > 0;
+    for (FHypermonitorsTile &Tile : Tiles)
+        if (Tile.Kind == EHypermonitorsTile::Sensor && Tile.Id != Tile.Sensor->SessionId) // loaded, or from a Blueprint
+        {
+            Tile.Id = Tile.Sensor->SessionId;
+            bChanged = true;
+        }
 
-    bool bChanged = Ids != PickedIds || Shown.Num() != Rows.Num();
+    TArray<const AHypermonitorsSensor *> Shown;
+    TSet<const AHypermonitorsSensor *> Own, Graphs; // a Board's: with a tile, and drawn as a graph
+    const bool bBoard = Settings.Layout == EHypermonitorsLayout::Board;
+    if (bBoard)
+    {
+        for (const FHypermonitorsTile &Tile : Tiles)
+            if (Tile.Kind == EHypermonitorsTile::Sensor)
+            {
+                Own.Add(Tile.Sensor);
+                if ((Tile.bOwnLook ? Tile.Look : Tile.Sensor->GetSettings().Face) == EHypermonitorsFace::Graph)
+                    Graphs.Add(Tile.Sensor);
+            }
+        for (const AHypermonitorsSensor *Sensor : Subsystem->GetSensors())
+            if (IsValid(Sensor) && (Own.Contains(Sensor) || Tiles.ContainsByPredicate([&](const FHypermonitorsTile &Tile) {
+                    return (Tile.Kind == EHypermonitorsTile::List || Tile.Kind == EHypermonitorsTile::Totals) && OnNetwork(Sensor, Tile.Text);
+                })))
+                Shown.Add(Sensor);
+    }
+    else if (Picked.Num())
+        for (const AHypermonitorsSensor *Sensor : Picked)
+            Shown.Add(Sensor);
+    else
+        for (const AHypermonitorsSensor *Sensor : Subsystem->GetSensors())
+            if (IsValid(Sensor) && (Settings.bAllNetworks || OnNetwork(Sensor, Settings.Network)))
+                Shown.Add(Sensor);
+    SortShown(Shown);
+    const int32 More = FMath::Max(0, Shown.Num() - MaxRows);
+    for (int32 Index = Shown.Num(); --Index >= 0 && Shown.Num() > MaxRows;) // never one with a tile: a grid has fewer places
+        if (!Own.Contains(Shown[Index]))
+            Shown.RemoveAt(Index);
+
+    const auto WantsGraph = [&](int32 Index) {
+        return bBoard ? Graphs.Contains(Shown[Index]) : Index < MaxGraphs && Shown[Index]->GetSettings().Face == EHypermonitorsFace::Graph;
+    };
+    static const TArray<float> None;
+    bChanged |= Ids != PickedIds || Shown.Num() != Rows.Num() || More != LeftOut;
     for (int32 Index = 0; !bChanged && Index < Rows.Num(); ++Index)
     {
         const FHypermonitorsRow &Row = Rows[Index];
         const FHypermonitorsSensorSettings &Now = Shown[Index]->GetSettings();
         bChanged = Row.Id != Shown[Index]->SessionId || !Row.Name.Equals(Now.Name) || !Row.Network.Equals(Now.Network) || Row.Face != Now.Face || Row.Reading.DiffersFrom(Shown[Index]->GetReading()) ||
-                   (Row.History.Num() && Row.History != Shown[Index]->GetHistory()) || (Row.Face == EHypermonitorsFace::Graph && Index < MaxGraphs && Row.History.Num() != Shown[Index]->GetHistory().Num());
+                   Row.History != (WantsGraph(Index) ? Shown[Index]->GetHistory() : None);
     }
     if (!bChanged)
         return;
     PickedIds = MoveTemp(Ids);
+    LeftOut = More;
     Rows.Reset();
-    for (const AHypermonitorsSensor *Sensor : Shown)
+    for (int32 Index = 0; Index < Shown.Num(); ++Index)
     {
-        FHypermonitorsRow &Row = Rows.Add_GetRef(Sensor->ToRow());
-        if (Row.Face == EHypermonitorsFace::Graph && Rows.Num() <= MaxGraphs)
-            Row.History = Sensor->GetHistory();
+        FHypermonitorsRow &Row = Rows.Add_GetRef(Shown[Index]->ToRow());
+        if (WantsGraph(Index))
+            Row.History = Shown[Index]->GetHistory();
     }
     FlushNetDormancy();
     Refresh();
@@ -592,7 +691,7 @@ void AHypermonitorsScreen::Refresh()
     if (!Display)
         Display = UHypermonitorsDisplay::Make(this, FVector(0., 14.5, 0.), 0.f, Size - FVector2D(20., 20.), float(Size.X * 15.));
     if (Display)
-        Display->ShowScreen(Settings, Rows, RowsPerColumn, Columns);
+        Display->ShowScreen(Settings, Rows, RowsPerColumn, Columns, Tiles, Grid, LeftOut);
 }
 
 void AHypermonitorsScreen::UpdateUseState_Implementation(AFGCharacterPlayer *, const FVector &, UPrimitiveComponent *, FUseState &State)
@@ -607,6 +706,7 @@ UFGFactoryClipboardSettings *AHypermonitorsScreen::CopySettings_Implementation()
     auto *Copy = NewObject<UHypermonitorsScreenClipboard>();
     Copy->Settings = Settings;
     Copy->Picked = PickedIds;
+    Copy->Tiles = Tiles;
     return Copy;
 }
 
@@ -616,6 +716,6 @@ bool AHypermonitorsScreen::PasteSettings_Implementation(UFGFactoryClipboardSetti
     auto *Remote = UHypermonitorsRemoteCallObject::Of(Player);
     if (!Copy || !Remote)
         return false;
-    Remote->Server_ConfigureScreen(this, Copy->Settings, Copy->Picked);
+    Remote->Server_ConfigureScreen(this, Copy->Settings, Copy->Picked, Copy->Tiles);
     return true;
 }

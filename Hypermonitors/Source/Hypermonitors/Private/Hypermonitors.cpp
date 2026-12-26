@@ -7,7 +7,9 @@
 #include "Configuration/Properties/WidgetExtension/CP_Section.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
+#include "FGRecipeManager.h"
 #include "FGResearchTree.h"
+#include "FGSchematicManager.h"
 #include "HypermonitorsBuildings.h"
 #include "HypermonitorsSubsystem.h"
 #include "HypermonitorsTypes.h"
@@ -80,7 +82,7 @@ void SetUp()
          NSLOCTEXT("Hypermonitors", "ResearchFlowInfo", "Unlocks the Inline Monitor and the Sensor, which read belts, pipes, machines, storage and power."),
          Items({{TEXT("IronPlateReinforced"), 10}, {TEXT("Cable"), 50}, {TEXT("Wire"), 100}}), TEXT("Monitor")},
         {NSLOCTEXT("Hypermonitors", "ResearchScreens", "Monitor Screens"),
-         NSLOCTEXT("Hypermonitors", "ResearchScreensInfo", "Unlocks two sizes of screen that list your monitors and sensors."),
+         NSLOCTEXT("Hypermonitors", "ResearchScreensInfo", "Unlocks five sizes of screen that list your monitors and sensors."),
          Items({{TEXT("IronPlateReinforced"), 20}, {TEXT("CopperSheet"), 50}, {TEXT("Cable"), 100}}), TEXT("Screen")},
     };
     static_assert(UE_ARRAY_COUNT(Research) == UE_ARRAY_COUNT(Researches));
@@ -116,6 +118,12 @@ void SetUp()
          Items({{TEXT("IronPlateReinforced"), 4}, {TEXT("CopperSheet"), 10}, {TEXT("Cable"), 10}})},
         {AHypermonitorsLargeScreen::StaticClass(), UHypermonitorsLargeScreenDescriptor::StaticClass(), UHypermonitorsLargeScreenRecipe::StaticClass(), TEXT("ScreenLarge"), 1,
          Items({{TEXT("IronPlateReinforced"), 8}, {TEXT("CopperSheet"), 25}, {TEXT("Cable"), 25}})},
+        {AHypermonitorsHugeScreen::StaticClass(), UHypermonitorsHugeScreenDescriptor::StaticClass(), UHypermonitorsHugeScreenRecipe::StaticClass(), TEXT("ScreenHuge"), 1,
+         Items({{TEXT("IronPlateReinforced"), 32}, {TEXT("CopperSheet"), 100}, {TEXT("Cable"), 100}})},
+        {AHypermonitorsGiantScreen::StaticClass(), UHypermonitorsGiantScreenDescriptor::StaticClass(), UHypermonitorsGiantScreenRecipe::StaticClass(), TEXT("ScreenGiant"), 1,
+         Items({{TEXT("IronPlateReinforced"), 64}, {TEXT("CopperSheet"), 250}, {TEXT("Cable"), 250}})},
+        {AHypermonitorsStripScreen::StaticClass(), UHypermonitorsStripScreenDescriptor::StaticClass(), UHypermonitorsStripScreenRecipe::StaticClass(), TEXT("ScreenStrip"), 1,
+         Items({{TEXT("IronPlateReinforced"), 3}, {TEXT("CopperSheet"), 8}, {TEXT("Cable"), 8}})},
     };
     UClass *Vanilla = Keep(LoadClass<UFGItemDescriptor>(
         nullptr, TEXT("/Game/FactoryGame/Buildable/Factory/ConveyorMonitor/Desc_ConveyorMonitor.Desc_ConveyorMonitor_C")));
@@ -266,7 +274,8 @@ void UHypermonitorsGameInstanceModule::PlaceInMenu()
     const UConfigPropertyBool *Setting = HypermonitorsSetup::TabSetting(GetGameInstance());
     const bool InTab = Setting && Setting->Value;
     for (UClass *Descriptor : {UHypermonitorsMonitorDescriptor::StaticClass(), UHypermonitorsSensorDescriptor::StaticClass(),
-                               UHypermonitorsScreenDescriptor::StaticClass(), UHypermonitorsLargeScreenDescriptor::StaticClass()})
+                               UHypermonitorsScreenDescriptor::StaticClass(), UHypermonitorsLargeScreenDescriptor::StaticClass(),
+                               UHypermonitorsHugeScreenDescriptor::StaticClass(), UHypermonitorsGiantScreenDescriptor::StaticClass(), UHypermonitorsStripScreenDescriptor::StaticClass()})
         Descriptor->GetDefaultObject<UHypermonitorsDescriptor>()->PlaceInMenu(InTab);
     UE_LOG(LogHypermonitors, Display, TEXT("Build menu: %s (tab %s)"), InTab ? TEXT("Hyper tab") : TEXT("inline"), *GetNameSafe(HypermonitorsSetup::HyperTab()));
 }
@@ -299,4 +308,21 @@ void UHypermonitorsWorldModule::DispatchLifecycleEvent(ELifecyclePhase Phase)
                 mSchematics.AddUnique(Research);
     }
     Super::DispatchLifecycleEvent(Phase);
+}
+
+void UHypermonitorsWorldModule::UnlockAdded(UWorld *World)
+{
+    auto *Schematics = AFGSchematicManager::Get(World);
+    auto *Recipes = AFGRecipeManager::Get(World);
+    for (const TCHAR *Asset : HypermonitorsSetup::Researches)
+    {
+        UClass *Research = HypermonitorsSetup::Load(Asset);
+        if (!Schematics || !Recipes || !Research || !Schematics->IsSchematicPurchased(Research))
+            continue;
+        for (UFGUnlock *Each : UFGSchematic::GetUnlocks(Research))
+            if (const auto *Unlock = Cast<UHypermonitorsUnlock>(Each))
+                for (const TSubclassOf<UFGRecipe> &Recipe : Unlock->Recipes())
+                    if (!Recipes->IsRecipeAvailable(Recipe))
+                        Recipes->AddAvailableRecipe(Recipe);
+    }
 }

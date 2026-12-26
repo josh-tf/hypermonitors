@@ -21,6 +21,16 @@ msgid "Aim at a belt, pipe, machine, storage or power pole"
 msgstr "請瞄準輸送帶、管線、機器、儲存設施或電線桿"
 
 #: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingGiantScreen"
+msgid "Giant Monitor Screen"
+msgstr "超巨型監控螢幕"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingHugeScreen"
+msgid "Huge Monitor Screen"
+msgstr "巨型監控螢幕"
+
+#: HypermonitorsBuildings.cpp
 msgctxt "Hypermonitors,BuildingLargeScreen"
 msgid "Large Monitor Screen"
 msgstr "大型監控螢幕"
@@ -54,6 +64,11 @@ msgstr "感測器"
 msgctxt "Hypermonitors,BuildingSensorDescription"
 msgid "Reads the belt, pipe, machine, storage or power pole it is on. Its light shows how it is doing, and screens list it."
 msgstr "讀取所在輸送帶、管線、機器、儲存設施或電線桿的數據。指示燈會顯示其狀態，監控螢幕也會將其列出。"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingStripScreen"
+msgid "Strip Monitor Screen"
+msgstr "條形監控螢幕"
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ConfigDescription"
@@ -192,8 +207,8 @@ msgstr "監控螢幕"
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchScreensInfo"
-msgid "Unlocks two sizes of screen that list your monitors and sensors."
-msgstr "解鎖兩種尺寸的監控螢幕，可列出你的監控器和感測器。"
+msgid "Unlocks five sizes of screen that list your monitors and sensors."
+msgstr "解鎖五種尺寸的監控螢幕，可列出你的監控器和感測器。"
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchTree"
@@ -456,6 +471,21 @@ msgid "to {0}"
 msgstr "前往 {0}"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAddHeading"
+msgid "+ Heading"
+msgstr "+ 標題"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAddList"
+msgid "+ Network list"
+msgstr "+ 網路清單"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAddTotals"
+msgid "+ Totals"
+msgstr "+ 總計"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiAlarmAbove"
 msgid "ALARM ABOVE"
 msgstr "上限警報"
@@ -491,14 +521,44 @@ msgid "All networks"
 msgstr "所有網路"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiArrange"
+msgid "Arrange for me"
+msgstr "自動排列"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiBelowZero"
 msgid "Nothing reads below 0. Type 1 to be warned when it stops or runs empty."
 msgstr "讀數不會低於 0。輸入 1 即可在停止運轉或耗盡時收到警報。"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBoardAdd"
+msgid "CLICK TO ADD, OR DRAG ONTO THE SCREEN"
+msgstr "點擊新增，或拖曳到監控螢幕上"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBoardFull"
+msgid "NO ROOM LEFT: MAKE SOMETHING SMALLER, OR REMOVE IT"
+msgstr "沒有空位：請縮小或移除一些內容"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBoardHint"
+msgid "THE SCREEN: DRAG TO MOVE, DRAG A CORNER TO RESIZE"
+msgstr "監控螢幕：拖曳可移動，拖曳邊角可調整大小"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBoardSelect"
+msgid "Click something on the screen to change its look or remove it."
+msgstr "點擊監控螢幕上的內容，可變更外觀或將其移除。"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiCancel"
 msgid "Cancel"
 msgstr "取消"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiClear"
+msgid "Clear"
+msgstr "清空"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiDown"
@@ -514,6 +574,11 @@ msgstr "此網路中還沒有感測器。請建造感測器，並將其網路設
 msgctxt "Hypermonitors,UiEmptyAll"
 msgid "No sensors yet. Build a sensor on a belt, pipe or machine and it shows up here."
 msgstr "還沒有感測器。在輸送帶、管線或機器上建造感測器後，就會顯示在這裡。"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyBoard"
+msgid "Nothing on this board yet. Use this screen to lay it out."
+msgstr "此看板上還沒有內容。使用此監控螢幕即可進行配置。"
 
 #: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiEmptyMain"
@@ -540,7 +605,12 @@ msgctxt "Hypermonitors,UiFaceSign"
 msgid "Big number"
 msgstr "大號數字"
 
-#: HypermonitorsDisplay.cpp
+#: HypermonitorsFaces.cpp
+msgctxt "Hypermonitors,UiHeading"
+msgid "Heading"
+msgstr "標題"
+
+#: HypermonitorsFaces.cpp
 msgctxt "Hypermonitors,UiHighest"
 msgid "Highest: {0}"
 msgstr "最高：{0}"
@@ -559,6 +629,11 @@ msgstr "版面配置"
 msgctxt "Hypermonitors,UiLayoutAuto"
 msgid "Automatic"
 msgstr "自動"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutBoard"
+msgid "Board"
+msgstr "看板"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiLayoutOne"
@@ -580,7 +655,12 @@ msgctxt "Hypermonitors,UiLoading"
 msgid "Loading the sensors..."
 msgstr "正在載入感測器..."
 
-#: HypermonitorsDisplay.cpp
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLookOwn"
+msgid "As on its monitor"
+msgstr "與其監控器相同"
+
+#: HypermonitorsFaces.cpp
 msgctxt "Hypermonitors,UiLowest"
 msgid "Lowest: {0}"
 msgstr "最低：{0}"
@@ -620,6 +700,16 @@ msgctxt "Hypermonitors,UiNoSensors"
 msgid "No sensors yet. Build one on a belt, pipe or machine."
 msgstr "還沒有感測器。請在輸送帶、管線或機器上建造一個。"
 
+#: HypermonitorsFaces.cpp
+msgctxt "Hypermonitors,UiNoTotals"
+msgid "Nothing to add up yet."
+msgstr "目前沒有可合計的內容。"
+
+#: HypermonitorsFaces.cpp
+msgctxt "Hypermonitors,UiNoneListed"
+msgid "No sensors on this network yet."
+msgstr "此網路中還沒有感測器。"
+
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiNotANumber"
 msgid "Type a number from 0 up, or leave it blank for no alarm."
@@ -657,8 +747,13 @@ msgstr "未選擇：監控螢幕會顯示其網路中的所有感測器。點選
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiPickSome"
-msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors), in this order."
-msgstr "監控螢幕只會依此順序顯示選取的 {0} 個感測器。"
+msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors)."
+msgstr "監控螢幕只會顯示選取的 {0} 個感測器。"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiRemove"
+msgid "Remove"
+msgstr "移除"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiSave"
@@ -686,6 +781,46 @@ msgid "SHOWS THE SENSORS OF"
 msgstr "顯示以下網路的感測器"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSort"
+msgid "ORDER"
+msgstr "排序"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortEmptiest"
+msgid "Emptiest"
+msgstr "最空優先"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortFullest"
+msgid "Fullest"
+msgstr "最滿優先"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortHighest"
+msgid "Highest"
+msgstr "由高到低"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortLowest"
+msgid "Lowest"
+msgstr "由低到高"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortName"
+msgid "Name"
+msgstr "名稱"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortPicked"
+msgid "As picked"
+msgstr "依選取順序"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortType"
+msgid "Type"
+msgstr "類型"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiTenMinutesAgo"
 msgid "10 minutes ago"
 msgstr "10 分鐘前"
@@ -709,6 +844,16 @@ msgstr "過低"
 msgctxt "Hypermonitors,UiTotals"
 msgid "TOTALS"
 msgstr "總計"
+
+#: HypermonitorsFaces.cpp
+msgctxt "Hypermonitors,UiTotalsOf"
+msgid "Totals, {0}"
+msgstr "總計：{0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiUndo"
+msgid "Undo"
+msgstr "復原"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiUp"

@@ -8,6 +8,11 @@ namespace HypermonitorsWords
 FText Number(float Value)
 {
     FNumberFormattingOptions Options;
+    if (FMath::Abs(Value) >= 1e6f) // "17.25M": in full it would leave a row no room for the name
+    {
+        Options.MaximumFractionalDigits = 2;
+        return FText::Format(INVTEXT("{0}M"), FText::AsNumber(Value / 1e6f, &Options));
+    }
     Options.MaximumFractionalDigits = FMath::Abs(Value) < 100.f ? 1 : 0;
     return FText::AsNumber(Value, &Options);
 }
@@ -89,8 +94,19 @@ void FHypermonitorsScreenSettings::Clean()
 {
     HypermonitorsWords::CleanLine(Title, FHypermonitorsSensorSettings::MaxName);
     HypermonitorsWords::CleanLine(Network, FHypermonitorsSensorSettings::MaxNetwork);
-    if (Layout > EHypermonitorsLayout::Tiles)
+    if (Layout > EHypermonitorsLayout::Board)
         Layout = EHypermonitorsLayout::Auto;
+    if (Sort > EHypermonitorsSort::Emptiest)
+        Sort = EHypermonitorsSort::Name;
+}
+
+void FHypermonitorsTile::Clean()
+{
+    HypermonitorsWords::CleanLine(Text, Kind == EHypermonitorsTile::Heading ? FHypermonitorsSensorSettings::MaxName : FHypermonitorsSensorSettings::MaxNetwork);
+    if (Kind > EHypermonitorsTile::Totals)
+        Kind = EHypermonitorsTile::Heading;
+    if (Look > EHypermonitorsFace::Sign)
+        Look = EHypermonitorsFace::Reading;
 }
 
 FText HypermonitorsText::NetworkName(const FString &Network)

@@ -78,7 +78,7 @@ inline TSharedRef<SWidget> Surface(const TSharedRef<SWidget> &Body, const TAttri
     return SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush(TEXT("GenericWhiteBox"))).BorderBackgroundColor(Color).Padding(Padding)[Body];
 }
 /** Orange while Active says so: a primary button, or the chosen one of several. */
-inline TSharedRef<SWidget> Action(const FText &Label, TFunction<FReply()> Callback, TFunction<bool()> Active = nullptr)
+inline TSharedRef<SWidget> Action(const TAttribute<FText> &Label, TFunction<FReply()> Callback, TFunction<bool()> Active = nullptr)
 {
     return SNew(SButton)
         .ButtonStyle(&ButtonStyle())
@@ -162,7 +162,9 @@ inline FPage FitPage(EHypermonitorsLayout Layout, int32 Count, const FVector2D &
         {
             const double Width = Area.X / Columns, Smallest = FMath::Min(Least, Width / Box.X);
             const int32 Fits = FMath::Max(1, FMath::FloorToInt32(Area.Y / (Box.Y * Smallest) + .01));
-            const int32 Rows = FMath::Min(Fits, FMath::DivideAndRoundUp(Count, Columns)), Pages = FMath::DivideAndRoundUp(Count, Rows * Columns);
+            const int32 Pages = FMath::DivideAndRoundUp(Count, Fits * Columns);
+            // Spread evenly, so the last page isn't one row on an empty screen.
+            const int32 Rows = FMath::DivideAndRoundUp(FMath::DivideAndRoundUp(Count, Pages), Columns);
             const double Scale = FMath::Min3(Width / Box.X, Area.Y / Rows / Box.Y, Most);
             if (Pages < BestPages || (Pages == BestPages && Scale > Best.Scale + .01))
             {
@@ -172,13 +174,14 @@ inline FPage FitPage(EHypermonitorsLayout Layout, int32 Count, const FVector2D &
         }
     };
     const FVector2D Tile(560., 280.); // an Inline Monitor's face
-    constexpr double SmallestTile = .7;
+    // Rows shrink a little where that saves a page.
+    constexpr double SmallestTile = .7, SmallestRow = .8;
     if (Layout == EHypermonitorsLayout::Auto)
-        Try(Row, 1, FMath::Max(1, int32(Area.X / Row.X)), 1., 2.5, false);
+        Try(Row, 1, FMath::Max(1, int32(Area.X / Row.X)), SmallestRow, 2.5, false);
     else if (Layout == EHypermonitorsLayout::OneColumn)
-        Try(Row, 1, 1, 1., 2.5, false);
+        Try(Row, 1, 1, SmallestRow, 2.5, false);
     else if (Layout == EHypermonitorsLayout::TwoColumns) // asked for: narrower than that cuts long names off
-        Try(FVector2D(FMath::Clamp(Area.X / 2., FMath::Min(700., Row.X), Row.X), Row.Y), 2, 2, 1., 2.5, false);
+        Try(FVector2D(FMath::Clamp(Area.X / 2., FMath::Min(700., Row.X), Row.X), Row.Y), 2, 2, SmallestRow, 2.5, false);
     if (Layout == EHypermonitorsLayout::Auto || Layout == EHypermonitorsLayout::Tiles)
         Try(Tile, 1, FMath::Max(1, int32(Area.X / (Tile.X * SmallestTile))), SmallestTile, 3.5, true);
     return Best;

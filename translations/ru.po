@@ -21,6 +21,16 @@ msgid "Aim at a belt, pipe, machine, storage or power pole"
 msgstr "Наведите на ленту, трубу, машину, контейнер или электростолб"
 
 #: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingGiantScreen"
+msgid "Giant Monitor Screen"
+msgstr "Гигантский экран мониторинга"
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingHugeScreen"
+msgid "Huge Monitor Screen"
+msgstr "Огромный экран мониторинга"
+
+#: HypermonitorsBuildings.cpp
 msgctxt "Hypermonitors,BuildingLargeScreen"
 msgid "Large Monitor Screen"
 msgstr "Большой экран мониторинга"
@@ -54,6 +64,11 @@ msgstr "Датчик"
 msgctxt "Hypermonitors,BuildingSensorDescription"
 msgid "Reads the belt, pipe, machine, storage or power pole it is on. Its light shows how it is doing, and screens list it."
 msgstr "Снимает показания с ленты, трубы, машины, контейнера или электростолба, на котором установлен. Индикатор сообщает о состоянии, а показания видны на экранах мониторинга."
+
+#: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingStripScreen"
+msgid "Strip Monitor Screen"
+msgstr "Узкий экран мониторинга"
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ConfigDescription"
@@ -192,8 +207,8 @@ msgstr "Экраны мониторинга"
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchScreensInfo"
-msgid "Unlocks two sizes of screen that list your monitors and sensors."
-msgstr "Открывает экраны двух размеров, на которых собраны все ваши мониторы и датчики."
+msgid "Unlocks five sizes of screen that list your monitors and sensors."
+msgstr "Открывает экраны пяти размеров, на которых собраны все ваши мониторы и датчики."
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchTree"
@@ -456,6 +471,21 @@ msgid "to {0}"
 msgstr "в: {0}"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAddHeading"
+msgid "+ Heading"
+msgstr "+ Заголовок"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAddList"
+msgid "+ Network list"
+msgstr "+ Список сети"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiAddTotals"
+msgid "+ Totals"
+msgstr "+ Итого"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiAlarmAbove"
 msgid "ALARM ABOVE"
 msgstr "ТРЕВОГА, ЕСЛИ ВЫШЕ"
@@ -491,14 +521,44 @@ msgid "All networks"
 msgstr "Все сети"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiArrange"
+msgid "Arrange for me"
+msgstr "Разместить за меня"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiBelowZero"
 msgid "Nothing reads below 0. Type 1 to be warned when it stops or runs empty."
 msgstr "Показания не бывают ниже 0. Введите 1, чтобы получить тревогу, когда всё остановится или опустеет."
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBoardAdd"
+msgid "CLICK TO ADD, OR DRAG ONTO THE SCREEN"
+msgstr "НАЖМИТЕ, ЧТОБЫ ДОБАВИТЬ, ИЛИ ПЕРЕТАЩИТЕ НА ЭКРАН"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBoardFull"
+msgid "NO ROOM LEFT: MAKE SOMETHING SMALLER, OR REMOVE IT"
+msgstr "НЕТ МЕСТА: УМЕНЬШИТЕ ИЛИ УБЕРИТЕ ЧТО-НИБУДЬ"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBoardHint"
+msgid "THE SCREEN: DRAG TO MOVE, DRAG A CORNER TO RESIZE"
+msgstr "ЭКРАН: ТЯНИТЕ, ЧТОБЫ ПЕРЕМЕСТИТЬ, ТЯНИТЕ ЗА УГОЛ, ЧТОБЫ ИЗМЕНИТЬ РАЗМЕР"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiBoardSelect"
+msgid "Click something on the screen to change its look or remove it."
+msgstr "Нажмите на что-нибудь на экране, чтобы изменить вид или убрать."
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiCancel"
 msgid "Cancel"
 msgstr "Отмена"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiClear"
+msgid "Clear"
+msgstr "Очистить"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiDown"
@@ -514,6 +574,11 @@ msgstr "В этой сети пока нет датчиков. Постройт�
 msgctxt "Hypermonitors,UiEmptyAll"
 msgid "No sensors yet. Build a sensor on a belt, pipe or machine and it shows up here."
 msgstr "Датчиков пока нет. Постройте датчик на ленте, трубе или машине, и он появится здесь."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyBoard"
+msgid "Nothing on this board yet. Use this screen to lay it out."
+msgstr "На этой доске пока ничего нет. Используйте этот экран, чтобы её составить."
 
 #: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiEmptyMain"
@@ -540,7 +605,12 @@ msgctxt "Hypermonitors,UiFaceSign"
 msgid "Big number"
 msgstr "Крупное число"
 
-#: HypermonitorsDisplay.cpp
+#: HypermonitorsFaces.cpp
+msgctxt "Hypermonitors,UiHeading"
+msgid "Heading"
+msgstr "Заголовок"
+
+#: HypermonitorsFaces.cpp
 msgctxt "Hypermonitors,UiHighest"
 msgid "Highest: {0}"
 msgstr "Максимум: {0}"
@@ -559,6 +629,11 @@ msgstr "РАСПОЛОЖЕНИЕ"
 msgctxt "Hypermonitors,UiLayoutAuto"
 msgid "Automatic"
 msgstr "Автоматически"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLayoutBoard"
+msgid "Board"
+msgstr "Доска"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiLayoutOne"
@@ -580,7 +655,12 @@ msgctxt "Hypermonitors,UiLoading"
 msgid "Loading the sensors..."
 msgstr "Загрузка датчиков..."
 
-#: HypermonitorsDisplay.cpp
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiLookOwn"
+msgid "As on its monitor"
+msgstr "Как на мониторе"
+
+#: HypermonitorsFaces.cpp
 msgctxt "Hypermonitors,UiLowest"
 msgid "Lowest: {0}"
 msgstr "Минимум: {0}"
@@ -620,6 +700,16 @@ msgctxt "Hypermonitors,UiNoSensors"
 msgid "No sensors yet. Build one on a belt, pipe or machine."
 msgstr "Датчиков пока нет. Постройте датчик на ленте, трубе или машине."
 
+#: HypermonitorsFaces.cpp
+msgctxt "Hypermonitors,UiNoTotals"
+msgid "Nothing to add up yet."
+msgstr "Пока нечего складывать."
+
+#: HypermonitorsFaces.cpp
+msgctxt "Hypermonitors,UiNoneListed"
+msgid "No sensors on this network yet."
+msgstr "В этой сети пока нет датчиков."
+
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiNotANumber"
 msgid "Type a number from 0 up, or leave it blank for no alarm."
@@ -657,8 +747,13 @@ msgstr "Ничего не выбрано: экран показывает все
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiPickSome"
-msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors), in this order."
-msgstr "Экран показывает только {0} {0}|plural(one=выбранный датчик,few=выбранных датчика,many=выбранных датчиков,other=выбранного датчика) в этом порядке."
+msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors)."
+msgstr "Экран показывает только {0} {0}|plural(one=выбранный датчик,few=выбранных датчика,many=выбранных датчиков,other=выбранного датчика)."
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiRemove"
+msgid "Remove"
+msgstr "Убрать"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiSave"
@@ -686,6 +781,46 @@ msgid "SHOWS THE SENSORS OF"
 msgstr "ПОКАЗЫВАТЬ ДАТЧИКИ ИЗ СЕТИ"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSort"
+msgid "ORDER"
+msgstr "ПОРЯДОК"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortEmptiest"
+msgid "Emptiest"
+msgstr "Самые пустые"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortFullest"
+msgid "Fullest"
+msgstr "Самые полные"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortHighest"
+msgid "Highest"
+msgstr "По убыванию"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortLowest"
+msgid "Lowest"
+msgstr "По возрастанию"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortName"
+msgid "Name"
+msgstr "Имя"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortPicked"
+msgid "As picked"
+msgstr "Как выбраны"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiSortType"
+msgid "Type"
+msgstr "Тип"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiTenMinutesAgo"
 msgid "10 minutes ago"
 msgstr "10 минут назад"
@@ -709,6 +844,16 @@ msgstr "НИЖЕ НОРМЫ"
 msgctxt "Hypermonitors,UiTotals"
 msgid "TOTALS"
 msgstr "ИТОГО"
+
+#: HypermonitorsFaces.cpp
+msgctxt "Hypermonitors,UiTotalsOf"
+msgid "Totals, {0}"
+msgstr "Итого, {0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiUndo"
+msgid "Undo"
+msgstr "Отменить действие"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiUp"

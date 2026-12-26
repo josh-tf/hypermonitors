@@ -27,6 +27,7 @@ class HYPERMONITORS_API UHypermonitorsWindow : public UFGInteractWidget
   protected:
     /** Between the title bar and the footer. */
     virtual TSharedRef<SWidget> Body() PURE_VIRTUAL(UHypermonitorsWindow::Body, return SNullWidget::NullWidget;);
+    virtual float Width() const { return 780.f; }
     /** On opening and every 2 seconds: ask the server for what the window shows. */
     virtual void Poll() {}
     /** The answers. */
@@ -97,8 +98,23 @@ class HYPERMONITORS_API UHypermonitorsScreenWindow : public UHypermonitorsWindow
     void Toggle(int32 Id);
     /** Picked sensors only: a place up (-1) or down (1). */
     void Move(FItem Item, int32 By);
+    virtual float Width() const override { return IsBoard() ? 1340.f : 780.f; }
+    bool IsBoard() const { return Edited.Layout == EHypermonitorsLayout::Board; }
+    /** Under the settings: the picker, or the Board's editor. */
+    void ShowLower();
+    TSharedRef<SWidget> Picker();
+    TSharedRef<SWidget> BoardEditor();
+    TSharedRef<SWidget> SensorList(float Height);
+    /** What can be done to the selected tile. */
+    void ShowSelected();
+    void ShowBoardRows();
+    /** The board's sensors anew, as big as fit; on an empty one the sensors the screen showed. */
+    void Arrange();
     FHypermonitorsScreenSettings Edited;
     TArray<int32> Picked;
+    TSharedPtr<class SHypermonitorsBoard> Board;
+    TSharedPtr<class SBox> Lower, Inspector;
+    TSharedPtr<SEditableTextBox> HeadingField;
     TSharedPtr<SEditableTextBox> TitleField, SearchField;
     TSharedPtr<SListView<FItem>> List;
     /** Every sensor, updated in place so the list's rows show new values without being remade; and those the list shows. */

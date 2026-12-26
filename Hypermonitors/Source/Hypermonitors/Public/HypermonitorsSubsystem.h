@@ -52,7 +52,7 @@ class HYPERMONITORS_API UHypermonitorsRemoteCallObject : public UFGRemoteCallObj
     UFUNCTION(Server, Reliable)
     void Server_ConfigureSensor(AHypermonitorsSensor *Sensor, FHypermonitorsSensorSettings Settings);
     UFUNCTION(Server, Reliable)
-    void Server_ConfigureScreen(AHypermonitorsScreen *Screen, FHypermonitorsScreenSettings Settings, const TArray<int32> &Picked);
+    void Server_ConfigureScreen(AHypermonitorsScreen *Screen, FHypermonitorsScreenSettings Settings, const TArray<int32> &Picked, const TArray<FHypermonitorsTile> &Tiles);
     /** Answered with OnDirectory: every sensor there is, by network and name. */
     UFUNCTION(Server, Reliable)
     void Server_RequestDirectory();

@@ -17,7 +17,8 @@ class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
     static UHypermonitorsDisplay *Make(AActor *Owner, const FVector &At, float Yaw, const FVector2D &SizeCm, float Range);
     /** History and the alarms are for a graph. */
     void ShowSensor(const FString &Name, const FHypermonitorsReading &Reading, EHypermonitorsFace Style, const TArray<float> &History, const FHypermonitorsSensorSettings &Alarms);
-    void ShowScreen(const FHypermonitorsScreenSettings &Settings, const TArray<FHypermonitorsRow> &Rows, int32 RowsPerColumn, int32 Columns);
+    void ShowScreen(const FHypermonitorsScreenSettings &Settings, const TArray<FHypermonitorsRow> &Rows, int32 RowsPerColumn, int32 Columns,
+                    const TArray<FHypermonitorsTile> &Tiles, const FIntPoint &Grid, int32 LeftOut);
 
   protected:
     virtual void DrawWidgetToRenderTarget(float DeltaTime) override;
@@ -29,17 +30,12 @@ class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
     void SetNear(bool bNow);
     /** The face is made anew when it is next drawn. */
     void Redraw();
-    int32 PageCount() const { return FMath::Max(1, FMath::DivideAndRoundUp(Rows.Num(), FMath::Max(1, PerPage))); }
-    TSharedRef<SWidget> SensorFace(const FHypermonitorsRow &Row, double Scale = 1.);
     TSharedRef<SWidget> ScreenFace();
-    TSharedRef<SWidget> RowFace(const FHypermonitorsRow &Row, bool bShaded, double Scale);
-    /** The item's picture, or an empty space of the same size. Scale is how much bigger it is drawn. */
-    TSharedRef<SWidget> Icon(const FHypermonitorsReading &Of, float Size, double Scale = 1.);
+
     float Range = 4000.f;
-    bool bIconsLoading = false; // an icon was drawn before its sharp version was in memory
     int32 IconRedraws = 0;
     bool bNear = false, bDirty = false, bScreen = false;
-    int32 Page = 0, PerPage = 96; // worked out when it is drawn
+    int32 Page = 0, Pages = 1; // worked out when it is drawn
     double PageAt = 0.;
     /** A sensor's own, and its alarms. */
     FHypermonitorsRow Sensor;
@@ -47,12 +43,11 @@ class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
     FHypermonitorsScreenSettings Settings;
     TArray<FHypermonitorsRow> Rows;
     /** How many fit at the normal size. */
-    int32 RowsPerColumn = 9, Columns = 1;
+    int32 RowsPerColumn = 9, Columns = 1, LeftOut = 0;
+    TArray<FHypermonitorsTile> Tiles;
+    FIntPoint Grid = FIntPoint(1, 1);
     FTimerHandle Timer;
     /** Stays the same widget while its content changes, or the engine would draw it off screen too. */
     TSharedPtr<class SBox> Content;
-    /** The item icons on it, kept loaded and their brushes alive while it shows. */
-    UPROPERTY(Transient)
-    TArray<TObjectPtr<UTexture2D>> Icons;
-    TArray<TSharedPtr<FSlateBrush>> Brushes;
+    TSharedPtr<struct FHypermonitorsFaces> Faces;
 };

@@ -1,6 +1,7 @@
 #include "HypermonitorsSubsystem.h"
 #include "EngineUtils.h"
 #include "FGPlayerController.h"
+#include "Hypermonitors.h"
 #include "HypermonitorsBuildings.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystem/SubsystemActorManager.h"
@@ -34,6 +35,7 @@ void AHypermonitorsSubsystem::BeginPlay()
     for (TActorIterator<AHypermonitorsScreen> It(GetWorld()); It; ++It)
         if (It->HasActorBegunPlay())
             Add(*It);
+    UHypermonitorsWorldModule::UnlockAdded(GetWorld());
     GetWorldTimerManager().SetTimer(SampleTimer, this, &AHypermonitorsSubsystem::SampleAll, SampleSeconds, true);
     GetWorldTimerManager().SetTimer(ScreenTimer, this, &AHypermonitorsSubsystem::RebuildAll, ScreenSeconds, true);
 #if HYPERMONITORS_SELFTEST
@@ -115,10 +117,10 @@ void UHypermonitorsRemoteCallObject::Server_ConfigureSensor_Implementation(AHype
         Sensor->Configure(MoveTemp(Settings));
 }
 
-void UHypermonitorsRemoteCallObject::Server_ConfigureScreen_Implementation(AHypermonitorsScreen *Screen, FHypermonitorsScreenSettings Settings, const TArray<int32> &Picked)
+void UHypermonitorsRemoteCallObject::Server_ConfigureScreen_Implementation(AHypermonitorsScreen *Screen, FHypermonitorsScreenSettings Settings, const TArray<int32> &Picked, const TArray<FHypermonitorsTile> &Tiles)
 {
     if (IsValid(Screen))
-        Screen->Configure(MoveTemp(Settings), Picked);
+        Screen->Configure(MoveTemp(Settings), Picked, Tiles);
 }
 
 void UHypermonitorsRemoteCallObject::Server_RequestDirectory_Implementation()

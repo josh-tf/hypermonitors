@@ -20,6 +20,9 @@ Built for Satisfactory 1.2.6 (CL520140) with SML 3.12.1. Windows client, plus Wi
 | <img alt="" src="assets/icons/T_HypermonitorsSensor_256.png" width="72"> | Sensor | the same readings from a small puck with a status light | 2 Iron Plate, 2 Cable |
 | <img alt="" src="assets/icons/T_HypermonitorsScreen_256.png" width="72"> | Monitor Screen | 4 x 3 m, lists up to 9 monitors and sensors a page | 4 Reinforced Iron Plate, 10 Copper Sheet, 10 Cable |
 | <img alt="" src="assets/icons/T_HypermonitorsScreenLarge_256.png" width="72"> | Large Monitor Screen | 8 x 4 m, lists up to 24 a page | 8 Reinforced Iron Plate, 25 Copper Sheet, 25 Cable |
+| <img alt="" src="assets/icons/T_HypermonitorsScreenHuge_256.png" width="72"> | Huge Monitor Screen | 16 x 8 m, up to 96 on one page | 32 Reinforced Iron Plate, 100 Copper Sheet, 100 Cable |
+| <img alt="" src="assets/icons/T_HypermonitorsScreenGiant_256.png" width="72"> | Giant Monitor Screen | 32 x 16 m, the same as the Huge one, readable from twice as far | 64 Reinforced Iron Plate, 250 Copper Sheet, 250 Cable |
+| <img alt="" src="assets/icons/T_HypermonitorsScreenStrip_256.png" width="72"> | Strip Monitor Screen | 8 x 1 m, over a door or along a belt | 3 Reinforced Iron Plate, 8 Copper Sheet, 8 Cable |
 
 | Research | What it does | Cost |
 | --- | --- | --- |
@@ -83,11 +86,17 @@ Screens set to Tiles use the same look, for the first 16 monitors on the screen,
 
 ![A Monitor Screen standing on its legs, and one flat on a wall](docs/media/lineup-screens.png)
 
-**Standing or on a wall.** Aim either size at a floor, a foundation or the ground and it stands on its own legs; scroll to turn it. Aim at a wall or the side of a building and it mounts flat, without the legs.
+**Standing or on a wall.** Aim any size at a floor, a foundation or the ground and it stands on its own legs; scroll to turn it. Aim at a wall or the side of a building and it mounts flat, without the legs.
 
 **Networks.** A network is just a name, so give a factory's monitors the same one. A screen shows one network or all of them, or only the monitors you pick, in your order.
 
-**Layout.** Rows and text grow to fill the screen, so four monitors read from much further away than twenty. The screen's window also has One column, Two columns and Tiles, where each monitor gets a box of its own. If there are more than fit, it turns the page every 8 seconds, up to 96 monitors a screen. It can also add up the totals per item.
+**Layout.** Rows and text grow to fill the screen, so four monitors read from much further away than twenty. The screen's window also has One column, Two columns and Tiles, where each monitor gets a box of its own. It can also add up the totals per item.
+
+**Board.** Lay a screen out yourself: click a sensor to add it, drag it where you want it, and drag its corner to make it bigger. Each tile can be a reading, a graph or a big number, next to headings, lists of whole networks and totals. **Arrange for me** fills the screen for you. Every size of screen has it.
+
+**Order.** By name, type, highest, lowest, fullest or emptiest. Monitors in alarm can still go first.
+
+**More than fit?** The screen turns the page every 8 seconds, with the monitors spread evenly over the pages. It shows up to 96 monitors, and says how many more there are.
 
 ![A Large Monitor Screen in Tiles, with graphs, readings and big numbers side by side](docs/media/lineup-tiles.png)
 

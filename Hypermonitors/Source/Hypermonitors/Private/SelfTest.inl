@@ -2,6 +2,7 @@
 // on it, 20 s after the world starts: builds belts, a pipe, machines and a small power grid high over the map, feeds them for a few
 // minutes and checks what sensors and screens read. Ends with "SELFTEST done: N passed, M failed". Save then and load it: the next
 // run finds its sensors, checks what the save kept, and ends the same way. The game must not pause (FG.DSAutoPause False). Never ship it.
+#include "Algo/Count.h"
 #include "Buildables/FGBuildableConveyorBelt.h"
 #include "Buildables/FGBuildableDroneStation.h"
 #include "Buildables/FGBuildableGeneratorFuel.h"
@@ -23,6 +24,10 @@
 #include "FGPowerCircuit.h"
 #include "FGPowerConnectionComponent.h"
 #include "FGRecipe.h"
+#include "FGRecipeManager.h"
+#include "FGSchematicManager.h"
+#include "Hypermonitors.h"
+#include "HypermonitorsBoard.h"
 #include "HypermonitorsHologram.h"
 #include "HypermonitorsStyle.h"
 #include "Misc/Paths.h"
@@ -398,9 +403,146 @@ struct FHypermonitorsSelfTest
         Lister[0]->Configure(Recased);
 
         Pages();
+        Sorts();
+        BoardRules();
+        Boards();
+        Unlocks();
 
         // A Blueprint of it: the copies belong together, not to the originals.
         Blueprint();
+    }
+    FHypermonitorsTile Tile(EHypermonitorsTile Kind, int32 X, int32 Y, int32 W, int32 H, int32 Id = 0, const TCHAR *Text = TEXT(""))
+    {
+        FHypermonitorsTile Out;
+        Out.Kind = Kind;
+        HypermonitorsBoard::Set(Out, FIntRect(X, Y, X + W, Y + H));
+        Out.Id = Id;
+        Out.Text = Text;
+        return Out;
+    }
+    /** Bravo holds 100 plates, Alfa 2,000, Charlie 300, in the same containers. */
+    void Sorts()
+    {
+        using enum EHypermonitorsSort;
+        const TArray<int32> All = {Lister[2]->SessionId, Lister[0]->SessionId, Lister[1]->SessionId};
+        FHypermonitorsScreenSettings Set;
+        Set.bAlarmsFirst = false;
+        const auto Is = [&](EHypermonitorsSort By, const TCHAR *Want, const TCHAR *What) {
+            Set.Sort = By;
+            Shows(Set, All, Want, What);
+        };
+        Is(Name, TEXT("Charlie Bravo Alfa"), TEXT("sorted as picked"));
+        Is(Highest, TEXT("Alfa Charlie Bravo"), TEXT("highest first"));
+        Is(Lowest, TEXT("Bravo Charlie Alfa"), TEXT("lowest first"));
+        Is(Fullest, TEXT("Alfa Charlie Bravo"), TEXT("fullest first"));
+        const float Was = Lister[0]->Reading.Value;
+        Lister[0]->Reading.Value = 1e6f;
+        Screen->Rebuild();
+        Check(Listed().Equals(TEXT("Alfa Charlie Bravo")), TEXT("rows keep their places for a while"));
+        Screen->SortedAt = -AHypermonitorsScreen::SortSeconds;
+        Screen->Rebuild();
+        Check(Listed().Equals(TEXT("Bravo Alfa Charlie")), FString::Printf(TEXT("then they are sorted again (\"%s\")"), *Listed()));
+        Lister[0]->Reading.Value = Was;
+        Is(Emptiest, TEXT("Bravo Charlie Alfa"), TEXT("emptiest first"));
+        Set.bAlarmsFirst = true; // Bravo's is on
+        Is(Highest, TEXT("Bravo Alfa Charlie"), TEXT("alarms first, then highest"));
+    }
+    /** Tiles never overlap or leave the grid, whatever a client sends. */
+    void BoardRules()
+    {
+        using enum EHypermonitorsTile;
+        namespace Rules = HypermonitorsBoard;
+        const FIntPoint Grid(4, 3);
+        FHypermonitorsReading Lots;
+        Lots.Kind = EHypermonitorsKind::Storage, Lots.Value = 17250000.f, Lots.Max = 20000000.f;
+        const FString Short = HypermonitorsText::Value(Lots).ToString();
+        Check(Short.Len() <= 12 && Short.EndsWith(TEXT("20M")), FString::Printf(TEXT("millions stay short in a row: \"%s\""), *Short));
+        const auto Sound = [](const TArray<FHypermonitorsTile> &Tiles, const FIntPoint &On) {
+            for (int32 Index = 0; Index < Tiles.Num(); ++Index)
+                if (!Rules::IsFree(Tiles, On, Rules::Place(Tiles[Index]), Index))
+                    return false;
+            return true;
+        };
+        TArray<FHypermonitorsTile> Sent = {Tile(Sensor, 0, 0, 2, 1, 1), Tile(Sensor, 1, 0, 2, 1, 2), Tile(Sensor, 2, 0, 2, 1, 1), Tile(Heading, 3, 2, 2, 1), Tile(Heading, -1, 0, 1, 1), Tile(Heading, 0, 1, MAX_int32, 1),
+                                           Tile(Heading, MAX_int32 - 1, 1, 1, 1), Tile(Heading, 0, 2, 0, 1), Tile(EHypermonitorsTile(99), 2, 1, 1, 1), Tile(Sensor, 0, 1, 2, 2, 3)};
+        Rules::Clean(Sent, Grid);
+        Check(Sent.Num() == 3 && Sent[0].Id == 1 && Sent[1].Kind == Heading && Sent[2].Id == 3 && Sound(Sent, Grid), FString::Printf(TEXT("of 10 tiles the 3 that fit are kept (%d)"), Sent.Num()));
+
+        TArray<FHypermonitorsTile> Tiles;
+        int32 Added = 0;
+        while (Added < 50 && Rules::Add(Tiles, Grid, Tile(Sensor, 0, 0, 1, 1, 100 + Added)))
+            ++Added;
+        Check(Added == 6 && Sound(Tiles, Grid), FString::Printf(TEXT("6 sensors fill a small board (%d)"), Added));
+        Check(Rules::Put(Tiles, Grid, 0, FIntRect(2, 0, 4, 1)) && Tiles[1].X == 0 && Tiles[0].X == 2 && Sound(Tiles, Grid), TEXT("dropped on another, two tiles trade places"));
+        Check(!Rules::Put(Tiles, Grid, 0, FIntRect(2, 0, 4, 2)) && !Rules::Put(Tiles, Grid, 0, FIntRect(3, 0, 5, 1)) && Sound(Tiles, Grid), TEXT("no growing over another, or off the board"));
+
+        // Any number of sensors, on any board: sound, and all on it if there is a place for each.
+        FString Wrong;
+        for (const FIntPoint &On : {FIntPoint(4, 3), FIntPoint(8, 4), FIntPoint(12, 6), FIntPoint(12, 1)})
+            for (int32 Networks = 1; Networks <= 4; ++Networks)
+                for (int32 Count = 1; Count <= 90; ++Count)
+                {
+                    TArray<FHypermonitorsRow> Rows;
+                    for (int32 Index = 0; Index < Count; ++Index)
+                    {
+                        FHypermonitorsRow &Row = Rows.AddDefaulted_GetRef();
+                        Row.Id = Index + 1;
+                        Row.Network = FString::FromInt(Index % Networks);
+                    }
+                    const TArray<FHypermonitorsTile> Out = Rules::Arrange(Rows, On);
+                    const int32 Kept = Algo::CountIf(Out, [](const FHypermonitorsTile &Each) { return Each.Kind == Sensor; });
+                    if (!Sound(Out, On) || Kept < (Networks == 1 ? FMath::Min(Count, On.X * On.Y) : 1))
+                        Wrong += FString::Printf(TEXT(" %dx%d/%d/%d:%d"), On.X, On.Y, Networks, Count, Kept);
+                }
+        Check(Wrong.IsEmpty(), FString::Printf(TEXT("arranged boards%s"), Wrong.IsEmpty() ? TEXT(" are sound") : *Wrong.Left(300)));
+    }
+    void Boards()
+    {
+        using enum EHypermonitorsTile;
+        FHypermonitorsScreenSettings Set;
+        Set.Layout = EHypermonitorsLayout::Board;
+        Mod->Sort();
+        FHypermonitorsTile Graph = Tile(Sensor, 0, 0, 2, 1, Lister[2]->SessionId);
+        Graph.bOwnLook = true;
+        Graph.Look = EHypermonitorsFace::Graph;
+        Screen->Configure(Set, {Lister[1]->SessionId}, {Graph, Tile(Sensor, 2, 0, 1, 1, 999999), Tile(List, 0, 1, 4, 2, 0, TEXT("alpha")), Tile(Heading, 3, 0, 1, 1, 0, TEXT("Plates"))});
+        Check(Screen->GetTiles().Num() == 3 && Screen->GetTiles()[0].Sensor == Lister[2], FString::Printf(TEXT("a board keeps %d of 4 tiles (want 3: one sensor is unknown)"), Screen->GetTiles().Num()));
+        Check(Listed().Equals(TEXT("Alfa Bravo Charlie")), FString::Printf(TEXT("a board is sent its tile's sensor and its list's: \"%s\""), *Listed()));
+        const FHypermonitorsRow *Row = Screen->GetRows().FindByPredicate([this](const FHypermonitorsRow &Each) { return Each.Id == Lister[2]->SessionId; });
+        Check(Row && Row->History == Lister[2]->GetHistory() && Screen->GetRows()[0].History.IsEmpty(), TEXT("only a tile that looks like a graph gets one"));
+        Set.Layout = EHypermonitorsLayout::Auto;
+        Screen->Configure(Set, Screen->GetPicked(), Screen->GetTiles());
+        Check(Listed().Equals(TEXT("Alfa")) && Screen->GetTiles().Num() == 3, TEXT("another layout keeps the board for later"));
+
+        float Down = 1500.f;
+        for (UClass *Class : {AHypermonitorsHugeScreen::StaticClass(), AHypermonitorsGiantScreen::StaticClass(), AHypermonitorsStripScreen::StaticClass()})
+        {
+            auto *Big = Build<AHypermonitorsScreen>(Class, Base + FVector(-20000., Down, 0.), [](AHypermonitorsScreen *New) { New->SetStanding(true); });
+            Down += 4000.f;
+            const FVector Extent = Big->Frame->GetStaticMesh() ? Big->Frame->GetStaticMesh()->GetBoundingBox().GetSize() : FVector::ZeroVector;
+            Check(FMath::Abs(Extent.X - Big->Size.X) < 10. && Extent.Z > Big->Size.Y && Extent.Z < Big->Size.Y + 60. && Big->Legs->GetStaticMesh(),
+                  FString::Printf(TEXT("%s is %.0f x %.0f cm, with legs"), *GetNameSafe(Class), Extent.X, Extent.Z));
+        }
+    }
+    /** As an update finds a save whose research was done before it. */
+    void Unlocks()
+    {
+        auto *Recipes = AFGRecipeManager::Get(World);
+        auto *Schematics = AFGSchematicManager::Get(World);
+        const TSubclassOf<UFGRecipe> Huge = UHypermonitorsHugeScreenRecipe::StaticClass(), Strip = UHypermonitorsStripScreenRecipe::StaticClass();
+        UClass *Research = LoadClass<UFGSchematic>(nullptr, TEXT("/Hypermonitors/Research_HypermonitorsScreens.Research_HypermonitorsScreens_C"));
+        UHypermonitorsWorldModule::UnlockAdded(World);
+        const bool bBefore = Recipes->IsRecipeAvailable(Huge);
+        if (!Check(Research && !bBefore, TEXT("new screens stay locked until the research is done")))
+            return;
+        Schematics->GiveAccessToSchematic(Research, nullptr);
+        Check(Recipes->IsRecipeAvailable(Huge) && Recipes->IsRecipeAvailable(Strip), TEXT("the research unlocks them"));
+        auto *List = FindFProperty<FArrayProperty>(AFGRecipeManager::StaticClass(), TEXT("mAvailableRecipes"));
+        if (!Check(List != nullptr, TEXT("the game's list of recipes")))
+            return;
+        List->ContainerPtrToValuePtr<TArray<TSubclassOf<UFGRecipe>>>(Recipes)->Remove(Huge);
+        UHypermonitorsWorldModule::UnlockAdded(World);
+        Check(Recipes->IsRecipeAvailable(Huge), TEXT("a save with the research done gets what an update added"));
     }
     /** Screens' pages: the size of a list on a normal and a large screen, in pixels, and what is on it. */
     void Pages()
@@ -417,23 +559,25 @@ struct FHypermonitorsSelfTest
         Is(TEXT("4 on a large screen"), FitPage(Auto, 4, Large, OnLarge), 1, 4, false, 2.);
         Is(TEXT("1 on a large screen"), FitPage(Auto, 1, Large, OnLarge), 1, 1, true, 3.);
         Is(TEXT("16 on a large screen"), FitPage(Auto, 16, Large, OnLarge), 2, 8, false, 1.05);
-        Is(TEXT("40 on a large screen"), FitPage(Auto, 40, Large, OnLarge), 2, 12, false, .99);
+        Is(TEXT("25 on a large screen"), FitPage(Auto, 25, Large, OnLarge), 2, 13, false, .9);
+        Is(TEXT("40 on a large screen"), FitPage(Auto, 40, Large, OnLarge), 2, 10, false, 1.05);
         Is(TEXT("9 on a screen"), FitPage(Auto, 9, Small, OnSmall), 1, 9, false, .99);
-        Is(TEXT("20 on a screen"), FitPage(Auto, 20, Small, OnSmall), 1, 9, false, .99);
+        Is(TEXT("20 on a screen"), FitPage(Auto, 20, Small, OnSmall), 1, 10, false, .89);
         Is(TEXT("4 in one column"), FitPage(OneColumn, 4, Large, OnLarge), 1, 4, false, 2.);
         Is(TEXT("4 in two columns"), FitPage(TwoColumns, 4, Large, OnLarge), 2, 2, false, 1.05);
-        Is(TEXT("40 in two narrow columns"), FitPage(TwoColumns, 40, Small, OnSmall), 2, 13, false, .6);
+        Is(TEXT("40 in two narrow columns"), FitPage(TwoColumns, 40, Small, OnSmall), 2, 10, false, .6);
         Is(TEXT("4 tiles"), FitPage(Tiles, 4, Large, OnLarge), 2, 2, true, 1.5);
         Is(TEXT("40 tiles"), FitPage(Tiles, 40, Small, OnSmall), 2, 3, true, .7);
         Is(TEXT("nothing"), FitPage(Auto, 0, Small, OnSmall), 1, 1, true, 1.);
         FHypermonitorsScreenSettings Set;
         Set.Layout = EHypermonitorsLayout(200);
+        Set.Sort = EHypermonitorsSort(200);
         Set.Clean();
-        Check(Set.Layout == Auto, TEXT("an unknown layout is automatic"));
+        Check(Set.Layout == Auto && Set.Sort == EHypermonitorsSort::Name, TEXT("an unknown layout is automatic, an unknown order by name"));
     }
     void Blueprint()
     {
-        Screen->Configure(Screen->GetSettings(), {Lister[0]->SessionId});
+        Screen->Configure(Screen->GetSettings(), {Lister[0]->SessionId}, {Tile(EHypermonitorsTile::Sensor, 1, 1, 2, 1, Lister[0]->SessionId)});
         auto *Blueprints = AFGBlueprintSubsystem::Get(World);
         FBlueprintRecord Record;
         Record.BlueprintName = TEXT("HypermonitorsSelfTest");
@@ -456,6 +600,7 @@ struct FHypermonitorsSelfTest
             Check(Sensor->GetSettings().Name.Equals(TEXT("Bravo")) && Sensor->GetSettings().Network.Equals(TEXT("Alpha")) && Sensor->GetTarget() == Holds,
                   FString::Printf(TEXT("a copied sensor is \"%s\" on \"%s\", attached to %s"), *Sensor->GetSettings().Name, *Sensor->GetSettings().Network, *GetNameSafe(Sensor->GetTarget())));
             Check(Copy->GetRows().Num() == 1 && Copy->GetRows()[0].Id == Sensor->SessionId, TEXT("a copied screen shows the copied sensor"));
+            Check(Copy->GetTiles().Num() == 1 && Copy->GetTiles()[0].Id == Sensor->SessionId && Copy->GetTiles()[0].Sensor == Sensor && Copy->GetTiles()[0].X == 1, TEXT("and so does its board"));
         });
     }
 
@@ -805,7 +950,11 @@ struct FHypermonitorsSelfTest
         Shown.bTotals = true;
         Shown.Layout = EHypermonitorsLayout::Tiles;
         Shown.bAlarmsFirst = false;
-        Screen->Configure(Shown, {OnSmelter->SessionId, OnSlow->SessionId});
+        Shown.Sort = EHypermonitorsSort::Type;
+        FHypermonitorsTile Big = Tile(EHypermonitorsTile::Sensor, 0, 1, 3, 2, OnSlow->SessionId);
+        Big.bOwnLook = true;
+        Big.Look = EHypermonitorsFace::Sign;
+        Screen->Configure(Shown, {OnSlow->SessionId, OnSmelter->SessionId}, {Tile(EHypermonitorsTile::Heading, 0, 0, 4, 1, 0, TEXT("Kept heading")), Big});
     }
     void Kept(AHypermonitorsSensor *Sensor)
     {
@@ -819,8 +968,12 @@ struct FHypermonitorsSelfTest
         {
             const FHypermonitorsScreenSettings &Shown = Screen->GetSettings();
             Check(Shown.Network.Equals(TEXT("Saved")) && Shown.bTotals && Shown.Layout == EHypermonitorsLayout::Tiles && !Shown.bAlarmsFirst && !Shown.bAllNetworks && Screen->bStanding, TEXT("loaded: a screen's settings and legs"));
+            Check(Shown.Sort == EHypermonitorsSort::Type, TEXT("loaded: a screen's order"));
+            const TArray<FHypermonitorsTile> &Tiles = Screen->GetTiles();
+            Check(Tiles.Num() == 2 && Tiles[0].Text.Equals(TEXT("Kept heading")) && Tiles[1].Sensor == Sensor && Tiles[1].Id == Sensor->SessionId && Tiles[1].W == 3 && Tiles[1].bOwnLook && Tiles[1].Look == EHypermonitorsFace::Sign,
+                  FString::Printf(TEXT("loaded: %d tiles of a board (want 2)"), Tiles.Num()));
             const TArray<FHypermonitorsRow> &Rows = Screen->GetRows();
-            Check(Rows.Num() == 2 && Rows[1].Id == Sensor->SessionId && Rows[0].Reading.Kind == EHypermonitorsKind::Machine,
+            Check(Rows.Num() == 2 && Rows[0].Id == Sensor->SessionId && Rows[1].Reading.Kind == EHypermonitorsKind::Machine,
                   FString::Printf(TEXT("loaded: %d picked rows, in order (want 2)"), Rows.Num()));
         }
         World->GetGameState<AFGGameState>()->SetCheatNoPower(true); // nobody feeds the burners now

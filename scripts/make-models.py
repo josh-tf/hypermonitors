@@ -223,12 +223,14 @@ def screen(width, height):
     """The frame, flat on a wall: all of it in front of y 0. The display's face is dark steel at y 13, the live display
     (width and height less 2 x RIM) is drawn at y 14.5, and the frame's front is y 17."""
     inside = width - 2 * RIM, height - 2 * RIM
+    # The corner armour's size: 1 on the 3 and 4 m high ones, less where they would meet, more on the giants.
+    c = max(.55, min(1, height / 300)) if height <= 400 else height / 400
     box((0, 7.5, 0), (width - 14, 9, height - 14), "secondary", 1.5)
     panels = round(width / 130)
     for i in range(panels):  # plates and vents on the back, for when it stands on legs; none of it behind y 0
         x = (i + .5 - panels / 2) * (width - 40) / panels
         box((x, 2.5, 0), ((width - 40) / panels - 10, 3, height - 44), "grey", 1.2)
-        for j in range(-3, 4):
+        for j in range(-3, 4) if height > 200 else ():
             box((x, .9, height * .3 + j * 8), ((width - 40) / panels - 50, 1.6, 4), "rubber", 0)
     box((0, 12, 0), (inside[0] + 4, 2, inside[1] + 4), "steel", 0)
     prism(cut(0, 0, width, height, 16), 3, 17, "secondary", 1, 1.6, cut(0, 0, inside[0] + 1, inside[1] + 1, .6))
@@ -236,15 +238,16 @@ def screen(width, height):
     w, h = width / 2, height / 2
     for x in (-1, 1):
         for z in (-1, 1):  # orange armour on the corners
-            corner = [(w + 1.5, h - 62), (w + 1.5, h - 15), (w - 15, h + 1.5), (w - 78, h + 1.5), (w - 66, h - RIM + 1.5), (w - RIM + 1.5, h - RIM + 1.5),
-                      (w - RIM + 1.5, h - 50)]
+            corner = [(w + 1.5, h - 62 * c), (w + 1.5, h - 15), (w - 15, h + 1.5), (w - 78 * c, h + 1.5), (w - 66 * c, h - RIM + 1.5), (w - RIM + 1.5, h - RIM + 1.5),
+                      (w - RIM + 1.5, h - 50 * c)]
             prism([(x * a, z * b) for a, b in corner], 1.5, 19, "primary", 1, 1.4)
-            bolt((x * (w - 5), 19, z * (h - 34)), (0, 1, 0), 2.6, 1.8)
-            bolt((x * (w - 50), 19, z * (h - 5)), (0, 1, 0), 2.6, 1.8)
+            bolt((x * (w - 5), 19, z * (h - 34 * c)), (0, 1, 0), 2.6, 1.8)
+            bolt((x * (w - 50 * c), 19, z * (h - 5)), (0, 1, 0), 2.6, 1.8)
     for z in (-1, 1):  # the status light, along the top and bottom
-        box((0, 17.3, z * (h - RIM / 2 + .6)), (width - 210, 1.6, 3.4), "glow", .4)
+        box((0, 17.3, z * (h - RIM / 2 + .6)), (width - 156 * c - 54, 1.6, 3.4), "glow", .4)
     for x in (-1, 1):  # and up the sides
-        box((x * (w - RIM / 2 + .6), 17.3, 0), (3.4, 1.6, height - 160), "glow", .4)
+        if height > 200:
+            box((x * (w - RIM / 2 + .6), 17.3, 0), (3.4, 1.6, height - 124 * c - 36), "glow", .4)
         for i in range(-4, 5):  # vents in the sides
             box((x * w, 9, i * 9), (2, 9, 4), "rubber", 0)
     # The cable box in the middle of the bottom, and lifting eyes on top.
@@ -255,24 +258,24 @@ def screen(width, height):
         turned([ring(0, 0, 3.4, 6.4, -2, 2, "chrome", 16, .8)], Matrix.Translation((x * width * .3, 9, h + 5)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
 
 
-def screen_legs(width, height, spread):
-    """Posts behind the frame (y below 0) down to the floor, 60 cm under it, with the cables between them."""
+def screen_legs(height, posts, s=1.):
+    """Posts behind the frame (y below 0) down to the floor, 60 cm under it, with the cables between them. s: how much stouter."""
     floor, h = -(height / 2 + 60), height / 2
-    for x in (-spread, spread):
-        box((x, -9, (floor + h * .55) / 2), (20, 17, h * .55 - floor), "secondary", 2)
-        box((x, 0, floor + 2.5), (56, 104, 5), "steel", 1.2)
+    for x in posts:
+        box((x, -.5 - 8.5 * s, (floor + h * .55) / 2), (20 * s, 17 * s, h * .55 - floor), "secondary", 2)
+        box((x, 0, floor + 2.5), (56 * s, 104 * s, 5), "steel", 1.2)
         for side in (-1, 1):  # gussets fore and aft, orange
-            prism([(-9 + side * 8, floor + 5), (side * 46, floor + 5), (side * 46, floor + 9), (-9 + side * 8, floor + 46)], x - 4, x + 4, "primary", 0, 1)
+            prism([(-9 + side * 8, floor + 5), (side * 46 * s, floor + 5), (side * 46 * s, floor + 9), (-9 + side * 8, floor + 46)], x - 4 * s, x + 4 * s, "primary", 0, 1)
             for y in (-1, 1):
-                bolt((x + side * 21, y * 42, floor + 5), (0, 0, 1), 3.4, 2.6)
-        prism([(x - 15, floor + 5), (x + 15, floor + 5), (x + 12, floor + 26), (x - 12, floor + 26)], -20, 2, "primary", 1, 1.6)
-        box((x, -.2, floor + 40), (5, 1.6, 22), "glow", .4)
+                bolt((x + side * 21 * s, y * 42 * s, floor + 5), (0, 0, 1), 3.4 * s, 2.6)
+        prism([(x - 15 * s, floor + 5), (x + 15 * s, floor + 5), (x + 12 * s, floor + 26), (x - 12 * s, floor + 26)], -.5 - 19.5 * s, 2, "primary", 1, 1.6)
+        box((x, -.2, floor + 40), (5 * s, 1.6, 22), "glow", .4)
         for z in (-h * .6, -h * .1, h * .4):  # clamps to the frame
-            box((x, -6, z), (44, 8, 12), "steel", 1.4)
+            box((x, -6, z), (44 * s, 8, 12 * s), "steel", 1.4)
             for side in (-1, 1):
-                bolt((x + side * 16, -10, z), (0, -1, 0), 2.6)
+                bolt((x + side * 16 * s, -10, z), (0, -1, 0), 2.6 * s)
     for z in (floor + 34, -h * .35, h * .35):
-        box((0, -11, z), (spread * 2 - 18, 9, 10), "steel", 1.2)
+        box(((posts[0] + posts[-1]) / 2, -.5 - 10.5 * s, z), (posts[-1] - posts[0] - 18, 9 * s, 10 * s), "steel", 1.2)
     # Cables from the frame's box down to one on the floor.
     box((0, -2, floor + 10), (64, 30, 20), "secondary", 2)
     box((0, 13.2, floor + 12), (36, 1.4, 4), "glow", .4)
@@ -285,12 +288,15 @@ def screen_legs(width, height, spread):
 PANEL_BOX = (WIDTH + 20, HEIGHT + 20)
 
 
-def legs_boxes(height, spread):
+def legs_boxes(height, posts, s=1.):
     floor = -(height / 2 + 60)
-    return [((x, -9, (floor + height * .275) / 2), (20, 17, height * .275 - floor)) for x in (-spread, spread)] \
-        + [((x, 0, floor + 2.5), (56, 104, 5)) for x in (-spread, spread)]
+    return [((x, -.5 - 8.5 * s, (floor + height * .275) / 2), (20 * s, 17 * s, height * .275 - floor)) for x in posts] \
+        + [((x, 0, floor + 2.5), (56 * s, 104 * s, 5)) for x in posts]
 
 
+# Width, height, posts and their stoutness, and the columns and rows of the previews.
+SCREENS = {"Screen": (400, 300, (-130, 130), 1., 1, 9), "ScreenLarge": (800, 400, (-290, 290), 1., 2, 12), "ScreenHuge": (1600, 800, (-640, -215, 215, 640), 1.5, 3, 14),
+           "ScreenGiant": (3200, 1600, (-1350, -810, -270, 270, 810, 1350), 2.5, 3, 14), "ScreenStrip": (800, 100, (-290, 290), 1., 3, 2)}
 MODELS = {
     "PanelBelt": (panel_belt, [((0, s * 111, 60), (PANEL_BOX[0], 22, PANEL_BOX[1])) for s in (-1, 1)]
                   + [((0, s * 101, 0), (44, 12, 40)) for s in (-1, 1)]),
@@ -298,11 +304,10 @@ MODELS = {
     "PanelWall": (panel_wall, [((0, 7.5, 0), (PANEL_BOX[0], 15, PANEL_BOX[1]))]),
     "PanelStand": (panel_stand, [((0, 0, 120), (PANEL_BOX[0], 22, PANEL_BOX[1])), ((0, 0, 40), (30, 18, 72)), ((0, 0, 2), (80, 52, 4))]),
     "Sensor": (sensor, [((0, 0, 11.5), (28, 28, 23))]),
-    "Screen": (lambda: screen(400, 300), [((0, 9.5, 0), (403, 19, 303))]),
-    "ScreenLarge": (lambda: screen(800, 400), [((0, 9.5, 0), (803, 19, 403))]),
-    "ScreenLegs": (lambda: screen_legs(400, 300, 130), legs_boxes(300, 130)),
-    "ScreenLargeLegs": (lambda: screen_legs(800, 400, 290), legs_boxes(400, 290)),
 }
+for _name, (_w, _h, _posts, _s, *_) in SCREENS.items():
+    MODELS[_name] = (lambda w=_w, h=_h: screen(w, h), [((0, 9.5, 0), (_w + 3, 19, _h + 3))])
+    MODELS[_name + "Legs"] = (lambda h=_h, posts=_posts, s=_s: screen_legs(h, posts, s), legs_boxes(_h, _posts, _s))
 
 
 def build(name):
@@ -393,6 +398,34 @@ def mock_screen(width, height, columns, rows):
         m.bar(left + inner / 2, y - step * .33, inner, step * .11, "track")
         m.bar(left + inner * share / 2, y - step * .33, inner * share, step * .11, colour)
     return m.objects
+
+
+def mock_board(width, height, tiles):
+    """A Board: (column, row, columns, rows, name, value, share, colour) on a 12 x 6 grid; a heading has no value."""
+    w, h = width - 2 * RIM, height - 2 * RIM
+    m, down = Mock(14.5, 0, w, h), 1 if height < 200 else 6
+    for x, y, wide, high, name, value, share, colour in tiles:
+        tw, th = w / 12 * wide - h * .016, h / down * high - h * .016
+        cx, cy = -w / 2 + w / 12 * (x + wide / 2), h / 2 - h / down * (y + high / 2)
+        if not value:
+            m.text(cx - tw / 2 + th * .08, cy - th * .05, th * .62, name)
+            m.bar(cx, cy - th * .46, tw, th * .06, "warn")
+            continue
+        edge = h * .006
+        for sx, sy, bw, bh in ((0, th / 2, tw, edge), (0, -th / 2, tw, edge), (tw / 2, 0, edge, th), (-tw / 2, 0, edge, th)):
+            m.bar(cx + sx, cy + sy, bw, bh, "track" if colour != "bad" else "bad")
+        size, inner = min(th, tw * .55), tw * .88
+        m.text(cx - inner / 2, cy + th * .33, size * .17, name)
+        m.text(cx - inner / 2, cy, size * .4, value, "bad" if colour == "bad" else "text")
+        m.bar(cx, cy - th * .34, inner, size * .09, "track")
+        m.bar(cx - inner * (1 - share) / 2, cy - th * .34, inner * share, size * .09, colour)
+    return m.objects
+
+
+BOARD = ((0, 0, 6, 1, "Power", "", 0, ""), (6, 0, 6, 1, "Iron", "", 0, ""), (0, 1, 4, 3, "Main grid", "1,820", .7, "good"), (4, 1, 2, 3, "Coal", "600", 1, "good"),
+         (6, 1, 6, 3, "Iron Ingots", "1,140", .9, "good"), (0, 4, 3, 2, "Fuel line", "480", .8, "warn"), (3, 4, 3, 2, "Water", "310", .78, "warn"),
+         (6, 4, 3, 2, "Wire", "86", .11, "bad"), (9, 4, 3, 2, "Plates", "3,120", .65, "warn"))
+STRIP = ((0, 0, 4, 1, "Iron Ingots", "1,140", .9, "good"), (4, 0, 4, 1, "Wire", "86", .11, "bad"), (8, 0, 4, 1, "Fuel line", "480", .8, "warn"))
 
 
 # --- Renders --------------------------------------------------------------------------------------------------------------
@@ -515,11 +548,10 @@ PREVIEWS = {
     "PanelWall": (preview_wall, (FRONT, (-.8, -1, -.3)), 1.4),
     "PanelStand": (preview_stand, (FRONT, (1, -.3, .3)), 1.5),
     "Sensor": (preview_sensor, ((.2, -1, .45), (.6, -.7, .9)), 1.1),
-    "Screen": (lambda: preview_screen("Screen", 400, 300, 1, 9, False), (FRONT, (.05, -1, .02)), 1.3),
-    "ScreenLegs": (lambda: preview_screen("Screen", 400, 300, 1, 9, True), (FRONT, BACK), 1.35),
-    "ScreenLarge": (lambda: preview_screen("ScreenLarge", 800, 400, 2, 12, False), (FRONT, (.05, -1, .02)), 1.2),
-    "ScreenLargeLegs": (lambda: preview_screen("ScreenLarge", 800, 400, 2, 12, True), (FRONT, BACK), 1.25),
 }
+for _name, (_w, _h, _, _, _columns, _rows) in SCREENS.items():
+    PREVIEWS[_name] = (lambda a_=(_name, _w, _h, _columns, _rows, False): preview_screen(*a_), (FRONT, (.05, -1, .02)), 1.25)
+    PREVIEWS[_name + "Legs"] = (lambda a_=(_name, _w, _h, _columns, _rows, True): preview_screen(*a_), (FRONT, BACK), 1.3)
 
 
 def crop_to(objects, camera, margin=1.04):
@@ -585,6 +617,14 @@ def icon_sensor():
     return ours
 
 
+def icon_board(name, legs=True):
+    width, height = SCREENS[name][:2]
+    ours = build(name) + (build(name + "Legs") if legs else [])
+    look(ours)
+    mock_board(width, height, BOARD if height > 200 else STRIP)
+    return ours
+
+
 def icon_screen(name, width, height, columns, rows, legs=True):
     ours = build(name) + (build(name + "Legs") if legs else [])
     look(ours)
@@ -606,7 +646,7 @@ for name, (_, boxes) in MODELS.items():
         for obj in ours:
             if any(abs(v.co.y) < 85 and 10 < v.co.z < 112 for v in obj.data.vertices):
                 raise RuntimeError("A part of the arch is in the way of what the belt carries")
-    if name in ("Screen", "ScreenLarge", "PanelWall") and made[name]["bounds"][0][1] < -.01:
+    if name in (*SCREENS, "PanelWall") and made[name]["bounds"][0][1] < -.01:
         raise RuntimeError(name + " reaches into the wall")
 (ROOT / "assets/models.json").write_text(json.dumps({"lights": LIGHTS, "models": made}, indent=1) + "\n")
 for light, colour in LIGHTS.items():
@@ -624,7 +664,10 @@ else:
     # Fewer rows than in the game, to read at the build menu's 85 px.
     ICONS = {"Monitor": (scene_belt, (.55, -1, .55)), "Sensor": (icon_sensor, (.35, -1, .55)),
              "Screen": (lambda: icon_screen("Screen", 400, 300, 1, 5), (.45, -1, .22)),
-             "ScreenLarge": (lambda: icon_screen("ScreenLarge", 800, 400, 2, 5), (.45, -1, .22))}
+             "ScreenLarge": (lambda: icon_screen("ScreenLarge", 800, 400, 2, 5), (.45, -1, .22)),
+             "ScreenHuge": (lambda: icon_board("ScreenHuge"), (.45, -1, .22)),
+             "ScreenGiant": (lambda: icon_board("ScreenGiant"), (.45, -1, .22)),
+             "ScreenStrip": (lambda: icon_board("ScreenStrip", False), (.45, -1, .22))}
     PAGE = {"pipe": (lambda: page_mount("PanelPipe", "Good", ("Fuel line", "480", "m\u00b3/min", .8, "warn"), (8, 145)), (.5, -1, .3)),
             "wall": (lambda: page_mount("PanelWall", "Warn", ("Iron Rod, Constructor", "0", "items/min", 0, "warn"), (12, 0), False), (.5, -1, .3)),
             "stand": (lambda: page_mount("PanelStand", "Bad", ("Steel Ingot, Foundry", "12", "items/min", .27, "bad"), (8, 120)), (.5, -1, .3)),

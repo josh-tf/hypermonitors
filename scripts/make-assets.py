@@ -167,7 +167,7 @@ def ui_icon(name):
 
 
 ui_icon("HyperCategory_128")  # the shared Hyper build menu tab: Hyperspawner's file, keep the mods' copies alike
-for name in ("Monitor", "Sensor", "Screen", "ScreenLarge"):
+for name in ("Monitor", "Sensor", "Screen", "ScreenLarge", "ScreenHuge", "ScreenGiant", "ScreenStrip"):
     for size in (256, 512):
         ui_icon("Hypermonitors%s_%d" % (name, size))
 

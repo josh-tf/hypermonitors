@@ -1,6 +1,6 @@
-# Testing 0.2.0 in the game
+# Testing 0.3.0 in the game
 
-About 15 minutes. The server checks cover the numbers, saving and speed. What they can't see is everything drawn on your
+About 25 minutes; new in 0.3.0 are steps 14 to 18. The server checks cover the numbers, saving and speed. What they can't see is everything drawn on your
 screen, so that is what this is for. Use a copy of a save.
 
 1. **Belt.** Build an Inline Monitor on a moving belt. Both displays are readable, the right way round, and show the item,
@@ -13,11 +13,16 @@ screen, so that is what this is for. Use a copy of a save.
 7. **Upgrade** the belt under a monitor. It keeps reading within a few seconds.
 8. **Blueprint.** Put a belt with a monitor and a screen in a Blueprint. The preview shows the right stand and legs, and the copy reads its own belt.
 9. **Walk away and back** (about 40 m from a monitor). The display switches off and on without a hitch. Compare `stat unit` with many in view.
-10. **Icons and setting.** All four have an icon in Logistics, by the game's belt monitor, and so do the MAM tree and its two researches. Then pause menu >
+10. **Icons and setting.** All seven have an icon in Logistics, by the game's belt monitor, and so do the MAM tree and its two researches. Then pause menu >
     **Mods** > **Hypermonitors** > **Show in the Hyper build menu tab**: on moves them to the Hyper tab, off moves them back.
 
 11. **What it shows.** On a generator's monitor, press E, pick **Fuel use**, then each of **Reading**, **Graph** and **Big number**, saving each time. Both displays change, and so does its tile on a screen set to Tiles.
 12. **Drone port.** Build a monitor on a drone port with a flying drone. The status changes as it flies, docks and unloads, and the distance counts down. Items a minute fills in after two visits.
 13. **Old save.** Monitors placed in 0.1.0 look and read as they did.
+14. **Big screens.** Build a Huge and a Giant one on a floor, and a Strip over a door. Legs reach the floor, the frame isn't flickering, and the text is readable from as far away as you'd stand.
+15. **Board.** Press E on the Huge one and pick **Board**: it fills itself. Drag a tile, drag a corner, drop one on another (they trade places), drag a sensor in from the list, add a heading and type in it, a network list and totals. Undo each. The screen looks as the editor did after Save.
+16. **Order.** Try each on a list of containers. With **Highest**, rows change places at most every 10 seconds.
+17. **Many.** With over 24 sensors on a Large screen the pages are evenly filled. A container with millions in it still fits its row and tile.
+18. **Two players,** on a server or hosted. Both see the same board and readings; one saves a new layout while the other looks at the screen, and it changes for both; a player who joins later sees it too.
 
 Worth a screenshot if off: display too bright, dark, blurred or mirrored; text cut off; a model floating or sunk in.

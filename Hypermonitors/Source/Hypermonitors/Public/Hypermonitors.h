@@ -49,6 +49,21 @@ class HYPERMONITORS_API UHypermonitorsLargeScreenDescriptor : public UHypermonit
 {
     GENERATED_BODY()
 };
+UCLASS()
+class HYPERMONITORS_API UHypermonitorsHugeScreenDescriptor : public UHypermonitorsDescriptor
+{
+    GENERATED_BODY()
+};
+UCLASS()
+class HYPERMONITORS_API UHypermonitorsGiantScreenDescriptor : public UHypermonitorsDescriptor
+{
+    GENERATED_BODY()
+};
+UCLASS()
+class HYPERMONITORS_API UHypermonitorsStripScreenDescriptor : public UHypermonitorsDescriptor
+{
+    GENERATED_BODY()
+};
 
 UCLASS()
 class HYPERMONITORS_API UHypermonitorsRecipe : public UFGRecipe
@@ -82,6 +97,21 @@ class HYPERMONITORS_API UHypermonitorsLargeScreenRecipe : public UHypermonitorsR
 {
     GENERATED_BODY()
 };
+UCLASS()
+class HYPERMONITORS_API UHypermonitorsHugeScreenRecipe : public UHypermonitorsRecipe
+{
+    GENERATED_BODY()
+};
+UCLASS()
+class HYPERMONITORS_API UHypermonitorsGiantScreenRecipe : public UHypermonitorsRecipe
+{
+    GENERATED_BODY()
+};
+UCLASS()
+class HYPERMONITORS_API UHypermonitorsStripScreenRecipe : public UHypermonitorsRecipe
+{
+    GENERATED_BODY()
+};
 
 UCLASS()
 class HYPERMONITORS_API UHypermonitorsUnlock : public UFGUnlockRecipe
@@ -89,6 +119,7 @@ class HYPERMONITORS_API UHypermonitorsUnlock : public UFGUnlockRecipe
     GENERATED_BODY()
   public:
     void Add(TSubclassOf<UFGRecipe> Recipe) { mRecipes.AddUnique(Recipe); } // the game's AddRecipe is editor only
+    const TArray<TSubclassOf<UFGRecipe>> &Recipes() const { return mRecipes; }
 };
 
 /** A MAM research; Blueprint children are the nodes of ResearchTree_Hypermonitors (scripts/make-assets.py). */
@@ -151,4 +182,6 @@ class HYPERMONITORS_API UHypermonitorsWorldModule : public UGameWorldModule
   public:
     UHypermonitorsWorldModule();
     virtual void DispatchLifecycleEvent(ELifecyclePhase Phase) override;
+    /** Server. A save that did the research before an update added buildings to it gets those too. */
+    static void UnlockAdded(UWorld *World);
 };

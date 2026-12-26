@@ -9,6 +9,9 @@ Shows what belts, pipes, machines and the power grid are doing: on the spot, and
 | `AHypermonitorsSensor` | Sensor | Small puck with a status light. Same readings, no panel. |
 | `AHypermonitorsScreen` | Monitor Screen | 4 x 3 m, up to 9 rows. Wall or floor. |
 | `AHypermonitorsLargeScreen` | Large Monitor Screen | 8 x 4 m, up to 2 columns of 12 rows. Wall or floor. |
+| `AHypermonitorsHugeScreen` | Huge Monitor Screen | 16 x 8 m, up to 4 columns of 24 rows, so all 96 on one page. |
+| `AHypermonitorsGiantScreen` | Giant Monitor Screen | 32 x 16 m, the Huge one's face twice as big. |
+| `AHypermonitorsStripScreen` | Strip Monitor Screen | 8 x 1 m, no title or totals. |
 
 Monitors and sensors are one thing in code: both read, both can be named, both can join a network, both appear on screens.
 
@@ -36,9 +39,9 @@ numbers are of the port a drone is paired with now, which Hyperdrones changes ev
 Sensors attach to ports, not to drones, as a drone is no building.
 
 A display is a reading, a graph or one big number (`EHypermonitorsFace`), on screens' tiles too. Screens send the graphs of their
-first 16 rows only.
+first 32 rows only; a Board sends one for every tile that looks like a graph. A face's texture is at most 3,950 pixels wide.
 
-Units are the game's: items/min, m³/min, MW, MWh.
+Units are the game's: items/min, m³/min, MW, MWh. From a million up, numbers are shortened (17.25M), so a row keeps room for its name.
 
 ## Common uses, and what serves them
 1. Which line is slow? Every reading has a bar against its maximum, coloured by share.
@@ -54,7 +57,21 @@ Units are the game's: items/min, m³/min, MW, MWh.
 A network is a name (at most 24 characters, trimmed, compared without case; "" is the default network, shown as "Main").
 A screen shows one network, or all. With rows picked it shows only those, in that order; otherwise everything on the
 network: named ones by name, then unnamed ones by kind of building, up to 96 sensors a screen. Rows and text grow to fill the face (`FitPage`), or the player
-picks one column, two columns or tiles. Screens with more rows than fit turn the page every 8 s.
+picks one column, two columns, tiles or Board. Rows shrink to 80% where that saves a page; what still doesn't fit turns the page every
+8 s, spread evenly over the pages. The title says how many sensors past the 96 are left out.
+
+Order (`EHypermonitorsSort`): the server sorts, as it picks which 96 to send. By numbers it sorts again only every 10 s, or rows
+would dance; numbers of different units are compared as they are.
+
+## Board
+A grid of places (`AHypermonitorsScreen::Grid`: 4 x 3, 8 x 4, 12 x 6 on Huge and Giant, 12 x 1 on Strip) with tiles that never
+overlap: a sensor, a heading, a network's list or its totals. `Private/HypermonitorsBoard.h` has the rules, used by the editor and by
+the server on whatever a client sends. Tiles keep a reference to their sensor, for saves and Blueprints; clients get its session id.
+Pasted onto a screen with a smaller grid, tiles that don't fit are left out. Changing the layout keeps the board for later.
+`HypermonitorsFaces` draws tiles for the screen and for its editor (`HypermonitorsBoardEditor.h`), so both look the same.
+
+## Next: a handheld monitor
+An idea from players: held like the Object Scanner, it shows your pinned sensors at a glance and opens into a full screen.
 
 ## Rules
 - The server measures; clients draw. `FHypermonitorsReading` holds numbers, classes and enums only, never text: a

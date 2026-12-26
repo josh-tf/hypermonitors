@@ -4,6 +4,7 @@
 #include "HypermonitorsTypes.generated.h"
 
 class AFGBuildable;
+class AHypermonitorsSensor;
 class UFGItemDescriptor;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogHypermonitors, Log, All);
@@ -191,7 +192,61 @@ enum class EHypermonitorsLayout : uint8
     Auto, // whatever makes the text biggest
     OneColumn,
     TwoColumns,
-    Tiles // a box each, as an Inline Monitor shows it
+    Tiles, // a box each, as an Inline Monitor shows it
+    Board  // laid out by the player (FHypermonitorsTile). Saved by number, so new ones go last.
+};
+
+/** The order of a screen's sensors. Alarms can still go first. */
+UENUM()
+enum class EHypermonitorsSort : uint8
+{
+    Name, // picked ones: as picked
+    Type, // belts, pipes, machines...
+    Highest,
+    Lowest,
+    Fullest,
+    Emptiest // Saved by number, so new ones go last.
+};
+
+/** What a tile of a Board shows. */
+UENUM()
+enum class EHypermonitorsTile : uint8
+{
+    Sensor,
+    Heading,
+    List,  // a network's sensors
+    Totals // a network's totals
+};
+
+/** A box on a Board, in places of its grid (AHypermonitorsScreen::Grid). */
+USTRUCT()
+struct HYPERMONITORS_API FHypermonitorsTile
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    EHypermonitorsTile Kind = EHypermonitorsTile::Sensor;
+    UPROPERTY(SaveGame)
+    int32 X = 0;
+    UPROPERTY(SaveGame)
+    int32 Y = 0;
+    UPROPERTY(SaveGame)
+    int32 W = 1;
+    UPROPERTY(SaveGame)
+    int32 H = 1;
+    /** The sensor, for this session. The server keeps the reference below, so saves and Blueprints keep it right. */
+    UPROPERTY()
+    int32 Id = 0;
+    UPROPERTY(SaveGame, NotReplicated)
+    TObjectPtr<AHypermonitorsSensor> Sensor;
+    /** A heading's words, or a list's or totals' network. */
+    UPROPERTY(SaveGame)
+    FString Text;
+    /** Look instead of the sensor's own. */
+    UPROPERTY(SaveGame)
+    bool bOwnLook = false;
+    UPROPERTY(SaveGame)
+    EHypermonitorsFace Look = EHypermonitorsFace::Reading;
+    void Clean();
 };
 
 /** What the player sets on a screen, apart from its picked rows. */
@@ -214,6 +269,8 @@ struct HYPERMONITORS_API FHypermonitorsScreenSettings
     bool bAlarmsFirst = true;
     UPROPERTY(SaveGame)
     EHypermonitorsLayout Layout = EHypermonitorsLayout::Auto;
+    UPROPERTY(SaveGame)
+    EHypermonitorsSort Sort = EHypermonitorsSort::Name;
     void Clean();
 };
 
@@ -259,6 +316,8 @@ class HYPERMONITORS_API UHypermonitorsScreenClipboard : public UFGFactoryClipboa
     /** The sensors picked on the copied screen, by session id. */
     UPROPERTY()
     TArray<int32> Picked;
+    UPROPERTY()
+    TArray<FHypermonitorsTile> Tiles;
 };
 
 /** All text about readings, made on the client in the player's language. */
