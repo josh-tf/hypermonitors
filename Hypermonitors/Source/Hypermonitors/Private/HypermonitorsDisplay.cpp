@@ -10,6 +10,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
+#include "HypermonitorsGraph.h"
 #include "HypermonitorsStyle.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Resources/FGItemDescriptor.h"
@@ -60,11 +61,15 @@ UHypermonitorsDisplay *UHypermonitorsDisplay::Make(AActor *On, const FVector &At
     return Display;
 }
 
-void UHypermonitorsDisplay::ShowSensor(const FString &InName, const FHypermonitorsReading &InReading)
+void UHypermonitorsDisplay::ShowSensor(const FString &Name, const FHypermonitorsReading &Reading, EHypermonitorsFace Style, const TArray<float> &History, const FHypermonitorsSensorSettings &Alarms)
 {
     bScreen = false;
-    Name = InName;
-    Reading = InReading;
+    Sensor.Name = Name;
+    Sensor.Reading = Reading;
+    Sensor.Face = Style;
+    Sensor.History = History;
+    Below = Alarms.AlarmBelow;
+    Above = Alarms.AlarmAbove;
     Redraw();
 }
 
@@ -154,7 +159,7 @@ void UHypermonitorsDisplay::DrawWidgetToRenderTarget(float DeltaTime)
         const TArray<TSharedPtr<FSlateBrush>> Old = MoveTemp(Brushes); // the old face points at them until it is replaced
         Brushes.Reset();
         Icons.Reset();
-        Content->SetContent(bScreen ? ScreenFace() : SensorFace(Name, Reading));
+        Content->SetContent(bScreen ? ScreenFace() : SensorFace(Sensor));
     }
     Super::DrawWidgetToRenderTarget(DeltaTime);
     if (RenderTarget)
@@ -202,14 +207,17 @@ TSharedRef<SWidget> UHypermonitorsDisplay::Icon(const FHypermonitorsReading &Of,
     return Holder;
 }
 
-TSharedRef<SWidget> UHypermonitorsDisplay::SensorFace(const FString &InName, const FHypermonitorsReading &InReading, double Scale)
+TSharedRef<SWidget> UHypermonitorsDisplay::SensorFace(const FHypermonitorsRow &Row, double Scale)
 {
     using namespace HypermonitorsUi;
+    const FHypermonitorsReading &InReading = Row.Reading;
+    // A graph needs its history: a screen sends only so many.
+    const bool bGraph = Row.Face == EHypermonitorsFace::Graph && Row.History.Num() >= 2, bSign = Row.Face == EHypermonitorsFace::Sign;
     const bool bAlarm = InReading.Alarm != EHypermonitorsAlarm::None;
     const float Share = InReading.Share();
     const auto Lines = SNew(SVerticalBox);
     const auto Top = SNew(SHorizontalBox);
-    Top->AddSlot().FillWidth(1).VAlign(VAlign_Center)[Line(HypermonitorsText::Name(InName, InReading), 27, TextPrimary, true)];
+    Top->AddSlot().FillWidth(1).VAlign(VAlign_Center)[Line(HypermonitorsText::Name(Row.Name, InReading), 27, TextPrimary, true)];
     if (bAlarm)
         Top->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(12, 0, 0, 0)[Surface(Line(AlarmText(InReading), 24, FLinearColor::White, true), FSlateColor(Red), FMargin(12, 0))];
     Lines->AddSlot().AutoHeight()[Top];
@@ -220,18 +228,34 @@ TSharedRef<SWidget> UHypermonitorsDisplay::SensorFace(const FString &InName, con
     }
     FText Number, Unit;
     Headline(InReading, Number, Unit);
+    if (bGraph)
+    {
+        // What it is and how much on one line, the rest for the line itself.
+        Lines->AddSlot().AutoHeight()[SNew(SHorizontalBox) +
+                                      SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(HypermonitorsText::Metric(InReading), 22, TextMuted)] +
+                                      SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14, 0, 0, 0)[Line(HypermonitorsText::Amount(InReading, InReading.Value), 36, FLinearColor::White, true)]];
+        const FHypermonitorsReading Plain = Unitless(InReading); // the unit is above, and would not fit twice
+        const auto Graph = SNew(SHypermonitorsGraph).Thick(5.f);
+        Graph->Show(Row.History, bScreen ? -1.f : Below, bScreen ? -1.f : Above);
+        Lines->AddSlot().FillHeight(1).Padding(0, 6)[Surface(Graph, FSlateColor(Well), FMargin(6))];
+        Lines->AddSlot().AutoHeight()[SNew(SHorizontalBox) +
+                                      SHorizontalBox::Slot().FillWidth(1)[Line(FText::Format(NSLOCTEXT("Hypermonitors", "UiLowest", "Lowest: {0}"), HypermonitorsText::Amount(Plain, FMath::Min(Row.History))), 20, TextMuted)] +
+                                      SHorizontalBox::Slot().AutoWidth()[Line(FText::Format(NSLOCTEXT("Hypermonitors", "UiHighest", "Highest: {0}"), HypermonitorsText::Amount(Plain, FMath::Max(Row.History))), 20, TextMuted)]];
+        return Surface(Surface(Lines, FSlateColor(bAlarm ? FaceAlarm : Face), FMargin(18, 8)), FSlateColor(bAlarm ? Red : Track), FMargin(bAlarm ? 10 : 6));
+    }
     const auto Middle = SNew(SHorizontalBox);
     if (InReading.Item)
         Middle->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 18, 0)[Icon(InReading, 96, Scale)];
     Middle->AddSlot().FillWidth(1)[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left).VAlign(VAlign_Center)
         [SNew(SHorizontalBox) +
-         SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[SNew(STextBlock).Text(Number).Font(Font(84, true)).ColorAndOpacity(FLinearColor::White)] +
-         SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom).Padding(14, 0, 0, 16)[SNew(STextBlock).Text(Unit).Font(Font(34)).ColorAndOpacity(TextMuted)]]];
+         SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[SNew(STextBlock).Text(Number).Font(Font(bSign ? 150 : 84, true)).ColorAndOpacity(FLinearColor::White)] +
+         SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom).Padding(14, 0, 0, bSign ? 28 : 16)[SNew(STextBlock).Text(Unit).Font(Font(bSign ? 50 : 34)).ColorAndOpacity(TextMuted)]]];
     Lines->AddSlot().FillHeight(1)[Middle];
-    if (Share >= 0.f)
+    if (Share >= 0.f && !bSign)
         Lines->AddSlot().AutoHeight()[SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Bar(Share, BarColor(InReading), 22)] +
                                       SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14, 0, 0, 0)[Line(FText::AsPercent(Share), 27, TextPrimary, true)]];
-    Lines->AddSlot().AutoHeight()[Line(HypermonitorsText::Detail(InReading), 23, TextMuted)];
+    if (!bSign || InReading.Metric != EHypermonitorsMetric::Main) // a sign says only what its number is, where that isn't the usual
+        Lines->AddSlot().AutoHeight()[Line(bSign ? HypermonitorsText::Metric(InReading) : HypermonitorsText::Detail(InReading), 23, TextMuted)];
     return Surface(Surface(Lines, FSlateColor(bAlarm ? FaceAlarm : Face), FMargin(18, 8)), FSlateColor(bAlarm ? Red : Track), FMargin(bAlarm ? 10 : 6));
 }
 
@@ -345,7 +369,7 @@ TSharedRef<SWidget> UHypermonitorsDisplay::ScreenFace()
             const int32 At = Page * PerPage + (Fit.bTiles ? Slot * Fit.Columns + Column : Column * Fit.Rows + Slot);
             TSharedRef<SWidget> Box = SNullWidget::NullWidget;
             if (Rows.IsValidIndex(At))
-                Box = SNew(SDPIScaler).DPIScale(float(Fit.Scale))[Fit.bTiles ? SensorFace(Rows[At].Name, Rows[At].Reading, Fit.Scale) : RowFace(Rows[At], Slot % 2 == 1, Fit.Scale)];
+                Box = SNew(SDPIScaler).DPIScale(float(Fit.Scale))[Fit.bTiles ? SensorFace(Rows[At], Fit.Scale) : RowFace(Rows[At], Slot % 2 == 1, Fit.Scale)];
             List->AddSlot().FillHeight(1).Padding(0, 0, 0, Fit.bTiles && Slot + 1 < Fit.Rows ? 10 : 3)[Box];
         }
         Table->AddSlot().FillWidth(1).Padding(Column ? 8 : 0, 0, 0, 0)[List];

@@ -15,7 +15,8 @@ class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
     UHypermonitorsDisplay(const FObjectInitializer &ObjectInitializer);
     /** Null on a dedicated server. At is relative to Owner's root, the middle of the face; the face looks along +Y turned by Yaw. */
     static UHypermonitorsDisplay *Make(AActor *Owner, const FVector &At, float Yaw, const FVector2D &SizeCm, float Range);
-    void ShowSensor(const FString &Name, const FHypermonitorsReading &Reading);
+    /** History and the alarms are for a graph. */
+    void ShowSensor(const FString &Name, const FHypermonitorsReading &Reading, EHypermonitorsFace Style, const TArray<float> &History, const FHypermonitorsSensorSettings &Alarms);
     void ShowScreen(const FHypermonitorsScreenSettings &Settings, const TArray<FHypermonitorsRow> &Rows, int32 RowsPerColumn, int32 Columns);
 
   protected:
@@ -29,7 +30,7 @@ class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
     /** The face is made anew when it is next drawn. */
     void Redraw();
     int32 PageCount() const { return FMath::Max(1, FMath::DivideAndRoundUp(Rows.Num(), FMath::Max(1, PerPage))); }
-    TSharedRef<SWidget> SensorFace(const FString &Name, const FHypermonitorsReading &Reading, double Scale = 1.);
+    TSharedRef<SWidget> SensorFace(const FHypermonitorsRow &Row, double Scale = 1.);
     TSharedRef<SWidget> ScreenFace();
     TSharedRef<SWidget> RowFace(const FHypermonitorsRow &Row, bool bShaded, double Scale);
     /** The item's picture, or an empty space of the same size. Scale is how much bigger it is drawn. */
@@ -40,8 +41,9 @@ class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
     bool bNear = false, bDirty = false, bScreen = false;
     int32 Page = 0, PerPage = 96; // worked out when it is drawn
     double PageAt = 0.;
-    FString Name;
-    FHypermonitorsReading Reading;
+    /** A sensor's own, and its alarms. */
+    FHypermonitorsRow Sensor;
+    float Below = -1.f, Above = -1.f;
     FHypermonitorsScreenSettings Settings;
     TArray<FHypermonitorsRow> Rows;
     /** How many fit at the normal size. */

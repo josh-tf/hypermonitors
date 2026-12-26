@@ -33,6 +33,12 @@ class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonito
     /** What a sensor can be attached to, or None. Kind follows from the class alone, so it works for holograms too. */
     static EHypermonitorsKind KindOf(const AFGBuildable *Building);
 
+    /** The numbers it can read there, the main one first. */
+    static TArray<EHypermonitorsMetric> MetricsOf(const FHypermonitorsReading &Reading);
+
+    /** Its settings with copied ones pasted on: its own name, and no alarm that was in another unit. */
+    FHypermonitorsSensorSettings Pasting(const UHypermonitorsSensorClipboard &Copy) const;
+
     /** From the hologram, before BeginPlay. */
     void Attach(AFGBuildable *To, EHypermonitorsMount How);
     AFGBuildable *GetTarget() const { return Target; }
@@ -78,6 +84,10 @@ class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonito
     void MeasureBelt(FHypermonitorsReading &Now, class AFGBuildableConveyorBelt &Belt);
     /** Counts on the belt that feeds a sink: the game keeps no count per sink. */
     void MeasureSink(FHypermonitorsReading &Now, class AFGBuildableFactory &Sink);
+    /** Counts what the drones that dock bring and take: the game's own numbers are of the port they are paired with now. */
+    void MeasurePort(FHypermonitorsReading &Now, class AFGBuildableDroneStation &Port, float Seconds);
+    /** Puts the number the player chose in Value and Max. */
+    void Choose(FHypermonitorsReading &Now) const;
     /** The share of the last minute or so that a machine spent producing. */
     float DutyOf(const class AFGBuildableFactory &Machine, float Seconds);
     /** Net change a minute of what a storage holds, over the last 15 s. */
@@ -96,6 +106,9 @@ class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonito
     FHypermonitorsSensorSettings Settings;
     UPROPERTY(ReplicatedUsing = OnRep_Shown)
     FHypermonitorsReading Reading;
+    /** History, for clients, while the display is a graph. */
+    UPROPERTY(ReplicatedUsing = OnRep_Shown)
+    TArray<float> Drawn;
 
     /** One per mount for the monitor, one in all for the sensor. */
     UPROPERTY(VisibleAnywhere)
@@ -106,6 +119,18 @@ class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonito
     TArray<float> History;
     float HistoryTimer = 0.f, Duty = -1.f, NetChange = 0.f, LastContent = -1.f, SmoothedFlow = -1.f, RetryTimer = 0.f;
     float PointsEach = 0.f, CouponsEach = 0.f; // of the items on a sink's belt, on average
+    /** At a drone port: each drone's visit, and the one going on. */
+    struct FVisit
+    {
+        float At = 0.f;
+        int32 Items = 0;
+    };
+    TArray<FVisit> Visits;
+    TWeakObjectPtr<class AFGDroneVehicle> Visitor;
+    TMap<TSubclassOf<UFGItemDescriptor>, int32> VisitorCargo;
+    TSet<TSubclassOf<UFGItemDescriptor>> Carried; // on the last visit
+    int32 Moved = 0;
+    float PortClock = 0.f;
     float RetryWait = 2.f, ContentTimer = 0.f, Produced = 0.f, Measured = 0.f;
     /** Seconds since it was attached or loaded, and samples in a row that disagree with the alarm shown. */
     float Age = 0.f;
@@ -160,6 +185,8 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     int32 RowsPerColumn = 9, Columns = 1;
     /** Most rows ever sent. */
     static constexpr int32 MaxRows = 96;
+    // ponytail: only the first rows send their graph, a quarter of a kB each every 10 s; later ones show the reading.
+    static constexpr int32 MaxGraphs = 16;
 
   protected:
     friend struct FHypermonitorsSelfTest;

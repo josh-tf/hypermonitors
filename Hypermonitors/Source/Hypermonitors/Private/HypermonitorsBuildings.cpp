@@ -215,6 +215,7 @@ void AHypermonitorsSensor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> 
     DOREPLIFETIME(AHypermonitorsSensor, Mount);
     DOREPLIFETIME(AHypermonitorsSensor, Settings);
     DOREPLIFETIME(AHypermonitorsSensor, Reading);
+    DOREPLIFETIME(AHypermonitorsSensor, Drawn);
 }
 
 void AHypermonitorsSensor::Attach(AFGBuildable *To, EHypermonitorsMount How)
@@ -316,6 +317,10 @@ void AHypermonitorsSensor::FindTarget()
     RetryWait = 2.f;
     Age = 0.f;
     Duty = LastContent = -1.f;
+    Visits.Reset();
+    Visitor = nullptr;
+    Moved = 0;
+    PortClock = 0.f;
     if (auto *Belt = Cast<AFGBuildableConveyorBelt>(Found))
     {
         SetSnappedSplineBuildable(Belt);
@@ -330,7 +335,14 @@ void AHypermonitorsSensor::Configure(FHypermonitorsSensorSettings NewSettings)
         return;
     NewSettings.Clean();
     HypermonitorsParts::Respell(NewSettings.Name, Settings.Name);
+    if (NewSettings.Metric != Settings.Metric) // another number: the old ones say nothing about it
+    {
+        History.Reset();
+        HistoryTimer = Age = 0.f;
+        Reading.Alarm = EHypermonitorsAlarm::None;
+    }
     Settings = MoveTemp(NewSettings);
+    Drawn = Settings.Face == EHypermonitorsFace::Graph ? History : TArray<float>();
     FlushNetDormancy();
     Refresh();
 }
@@ -342,6 +354,7 @@ FHypermonitorsRow AHypermonitorsSensor::ToRow() const
     Row.Name = Settings.Name;
     Row.Network = Settings.Network;
     Row.Reading = Reading;
+    Row.Face = Settings.Face;
     return Row;
 }
 
@@ -351,7 +364,7 @@ void AHypermonitorsSensor::Refresh()
         return;
     ShowModel();
     using namespace HypermonitorsParts;
-    const TCHAR *Light = Reading.Alarm != EHypermonitorsAlarm::None || Reading.Status == EHypermonitorsStatus::NoPower ? Bad
+    const TCHAR *Light = Reading.Alarm != EHypermonitorsAlarm::None || Reading.IsOut() ? Bad
                          : Reading.Kind == EHypermonitorsKind::None                                                    ? Off
                          : Reading.IsStopped()                                                                         ? Warn
                                                                                                                        : Good;
@@ -373,7 +386,7 @@ void AHypermonitorsSensor::Refresh()
     }
     for (UHypermonitorsDisplay *Display : Displays)
         if (Display)
-            Display->ShowSensor(Settings.Name, Reading);
+            Display->ShowSensor(Settings.Name, Reading, Settings.Face, Drawn, Settings);
 }
 
 void AHypermonitorsSensor::ApplyCustomizationData_Native(const FFactoryCustomizationData &Data)
@@ -410,7 +423,22 @@ UFGFactoryClipboardSettings *AHypermonitorsSensor::CopySettings_Implementation()
 {
     auto *Copy = NewObject<UHypermonitorsSensorClipboard>();
     Copy->Settings = Settings;
+    Copy->Kind = Reading.Kind;
     return Copy;
+}
+
+FHypermonitorsSensorSettings AHypermonitorsSensor::Pasting(const UHypermonitorsSensorClipboard &Copy) const
+{
+    FHypermonitorsSensorSettings New = Copy.Settings;
+    New.Name = Settings.Name; // two sensors of one name would only confuse
+    const bool bHas = MetricsOf(Reading).Contains(New.Metric);
+    if (Reading.Kind != EHypermonitorsKind::None && (!bHas || Copy.Kind != Reading.Kind))
+    {
+        New.AlarmBelow = New.AlarmAbove = -1.f;
+        if (!bHas)
+            New.Metric = EHypermonitorsMetric::Main;
+    }
+    return New;
 }
 
 bool AHypermonitorsSensor::PasteSettings_Implementation(UFGFactoryClipboardSettings *Pasted, AFGPlayerController *Player)
@@ -419,9 +447,7 @@ bool AHypermonitorsSensor::PasteSettings_Implementation(UFGFactoryClipboardSetti
     auto *Remote = UHypermonitorsRemoteCallObject::Of(Player);
     if (!Copy || !Remote)
         return false;
-    FHypermonitorsSensorSettings New = Copy->Settings;
-    New.Name = Settings.Name; // two sensors of one name would only confuse
-    Remote->Server_ConfigureSensor(this, New);
+    Remote->Server_ConfigureSensor(this, Pasting(*Copy));
     return true;
 }
 
@@ -537,14 +563,19 @@ void AHypermonitorsScreen::Rebuild()
     {
         const FHypermonitorsRow &Row = Rows[Index];
         const FHypermonitorsSensorSettings &Now = Shown[Index]->GetSettings();
-        bChanged = Row.Id != Shown[Index]->SessionId || !Row.Name.Equals(Now.Name) || !Row.Network.Equals(Now.Network) || Row.Reading.DiffersFrom(Shown[Index]->GetReading());
+        bChanged = Row.Id != Shown[Index]->SessionId || !Row.Name.Equals(Now.Name) || !Row.Network.Equals(Now.Network) || Row.Face != Now.Face || Row.Reading.DiffersFrom(Shown[Index]->GetReading()) ||
+                   (Row.History.Num() && Row.History != Shown[Index]->GetHistory()) || (Row.Face == EHypermonitorsFace::Graph && Index < MaxGraphs && Row.History.Num() != Shown[Index]->GetHistory().Num());
     }
     if (!bChanged)
         return;
     PickedIds = MoveTemp(Ids);
     Rows.Reset();
     for (const AHypermonitorsSensor *Sensor : Shown)
-        Rows.Add(Sensor->ToRow());
+    {
+        FHypermonitorsRow &Row = Rows.Add_GetRef(Sensor->ToRow());
+        if (Row.Face == EHypermonitorsFace::Graph && Rows.Num() <= MaxGraphs)
+            Row.History = Sensor->GetHistory();
+    }
     FlushNetDormancy();
     Refresh();
 }

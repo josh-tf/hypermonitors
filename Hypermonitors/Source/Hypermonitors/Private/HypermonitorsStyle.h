@@ -43,14 +43,17 @@ inline TSharedRef<STextBlock> Text(const TAttribute<FText> &Value, float Size = 
 {
     return SNew(STextBlock).Text(Value).Font(Font(Size, bBold)).ColorAndOpacity(Color).AutoWrapText(true);
 }
+/** Lighter than the panels, and a darker orange that white text reads on. */
+inline const FLinearColor ButtonGrey = Hex(TEXT("414141")), ButtonOrange = Hex(TEXT("AA601A"));
+/** Shades of the button's own colour, its ButtonColorAndOpacity. */
 inline const FButtonStyle &ButtonStyle()
 {
     static const FButtonStyle Style = [] {
         FButtonStyle V;
-        V.SetNormal(FSlateColorBrush(PanelRaised));
-        V.SetHovered(FSlateColorBrush(Hex(TEXT("505050"))));
-        V.SetPressed(FSlateColorBrush(Orange));
-        V.SetDisabled(FSlateColorBrush(Hex(TEXT("242424"))));
+        V.SetNormal(FSlateColorBrush(FLinearColor::White));
+        V.SetHovered(FSlateColorBrush(FLinearColor(1.5f, 1.5f, 1.5f)));
+        V.SetPressed(FSlateColorBrush(FLinearColor(2.2f, 2.2f, 2.2f)));
+        V.SetDisabled(FSlateColorBrush(FLinearColor(.4f, .4f, .4f)));
         V.SetNormalPadding(FMargin(10, 5));
         V.SetPressedPadding(FMargin(10, 5));
         return V;
@@ -80,7 +83,7 @@ inline TSharedRef<SWidget> Action(const FText &Label, TFunction<FReply()> Callba
     return SNew(SButton)
         .ButtonStyle(&ButtonStyle())
         .ContentPadding(FMargin(10, 5))
-        .ButtonColorAndOpacity_Lambda([Active] { return FSlateColor(Active && Active() ? Orange : FLinearColor::White); })
+        .ButtonColorAndOpacity_Lambda([Active] { return FSlateColor(Active && Active() ? ButtonOrange : ButtonGrey); })
         .HAlign(HAlign_Center)
         .VAlign(VAlign_Center)
         .OnClicked_Lambda([Callback] { return Callback(); })
@@ -96,10 +99,18 @@ inline FText AlarmText(const FHypermonitorsReading &Reading)
            : Reading.Alarm == EHypermonitorsAlarm::High ? NSLOCTEXT("Hypermonitors", "UiTooHigh", "TOO HIGH")
                                                         : FText::GetEmpty();
 }
+/** Of no kind, so amounts of it have no unit, but the same decimals. */
+inline FHypermonitorsReading Unitless(const FHypermonitorsReading &Reading)
+{
+    FHypermonitorsReading Out;
+    if (Reading.Metric == EHypermonitorsMetric::Coupons)
+        Out.Metric = Reading.Metric;
+    return Out;
+}
 /** The headline split, to draw the unit smaller; the number alone if the language puts the unit elsewhere. */
 inline void Headline(const FHypermonitorsReading &Reading, FText &Number, FText &Unit)
 {
-    Number = HypermonitorsText::Amount(FHypermonitorsReading(), Reading.Value); // of no kind: no unit
+    Number = HypermonitorsText::Amount(Unitless(Reading), Reading.Value);
     FString Whole = HypermonitorsText::Amount(Reading, Reading.Value).ToString();
     if (Whole.RemoveFromStart(Number.ToString()))
         Unit = FText::FromString(Whole.TrimStart());
@@ -117,7 +128,7 @@ inline FLinearColor BarColor(const FHypermonitorsReading &Reading)
 }
 inline FLinearColor StatusColor(const FHypermonitorsReading &Reading)
 {
-    if (Reading.Alarm != EHypermonitorsAlarm::None || Reading.Status == EHypermonitorsStatus::NoPower)
+    if (Reading.Alarm != EHypermonitorsAlarm::None || Reading.IsOut())
         return Red;
     if (Reading.Kind == EHypermonitorsKind::None)
         return Grey;

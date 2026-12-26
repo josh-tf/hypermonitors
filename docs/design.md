@@ -24,7 +24,19 @@ Monitors and sensors are one thing in code: both read, both can be named, both c
 | Power storage | MWh stored | capacity | MW in or out, time to full or empty |
 | Power pole, switch | MW used by the grid | MW capacity | MW produced |
 | AWESOME Sink | items/min on the belt that feeds it (the game keeps no count per sink) | belt speed | coupons and points a minute, status |
+| Drone port | items/min drones bring and take | none | drone status, where to and how far, round trip |
 | Any other factory building | MW used | its maximum | status |
+
+A player can pick another number (`EHypermonitorsMetric`; `MetricsOf` says which a kind has). The server puts it in `Value` and `Max`,
+so alarms, history, rows and totals need nothing of their own; the main one stays in `Base`. Changing it clears the history and the
+window's alarm fields, as their unit changes. Fuel use is MW / the fuel's energy.
+
+Drone ports: the sensor counts itself, from the cargo of the docked drone between two samples, over the last 8 visits. The game's own
+numbers are of the port a drone is paired with now, which Hyperdrones changes every trip; they only fill in until two visits are seen.
+Sensors attach to ports, not to drones, as a drone is no building.
+
+A display is a reading, a graph or one big number (`EHypermonitorsFace`), on screens' tiles too. Screens send the graphs of their
+first 16 rows only.
 
 Units are the game's: items/min, m³/min, MW, MWh.
 

@@ -1,4 +1,4 @@
-# Testing 0.1.0 in the game
+# Testing 0.2.0 in the game
 
 About 15 minutes. The server checks cover the numbers, saving and speed. What they can't see is everything drawn on your
 screen, so that is what this is for. Use a copy of a save.
@@ -15,5 +15,9 @@ screen, so that is what this is for. Use a copy of a save.
 9. **Walk away and back** (about 40 m from a monitor). The display switches off and on without a hitch. Compare `stat unit` with many in view.
 10. **Icons and setting.** All four have an icon in Logistics, by the game's belt monitor, and so do the MAM tree and its two researches. Then pause menu >
     **Mods** > **Hypermonitors** > **Show in the Hyper build menu tab**: on moves them to the Hyper tab, off moves them back.
+
+11. **What it shows.** On a generator's monitor, press E, pick **Fuel use**, then each of **Reading**, **Graph** and **Big number**, saving each time. Both displays change, and so does its tile on a screen set to Tiles.
+12. **Drone port.** Build a monitor on a drone port with a flying drone. The status changes as it flies, docks and unloads, and the distance counts down. Items a minute fills in after two visits.
+13. **Old save.** Monitors placed in 0.1.0 look and read as they did.
 
 Worth a screenshot if off: display too bright, dark, blurred or mirrored; text cut off; a model floating or sunk in.

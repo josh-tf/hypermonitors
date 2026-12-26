@@ -80,6 +80,101 @@ msgctxt "Hypermonitors,HyperTabTip"
 msgid "Off: monitors, sensors and screens sit in the Logistics tab, just after the game's own belt monitor.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
 msgstr "Выкл.: мониторы, датчики и экраны находятся на вкладке «Логистика», сразу после стандартного монитора пропускной способности конвейера.\n\nВкл.: они переносятся на отдельную вкладку Hyper, общую с другими модами Hyper, если те установлены."
 
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricChange"
+msgid "Gain or loss"
+msgstr "Прирост или убыль"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricCharge"
+msgid "Charge"
+msgstr "Заряд"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricContents"
+msgid "Contents"
+msgstr "Содержимое"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricCoupons"
+msgid "Coupons"
+msgstr "Купоны"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricDistance"
+msgid "Drone distance"
+msgstr "Расстояние до цели"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricEfficiency"
+msgid "Efficiency"
+msgstr "Эффективность"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricFill"
+msgid "How full"
+msgstr "Заполнение"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricFlow"
+msgid "Flow"
+msgstr "Поток"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricFuelLeft"
+msgid "Fuel left"
+msgstr "Остаток топлива"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricFuelUse"
+msgid "Fuel use"
+msgstr "Расход топлива"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricItems"
+msgid "Items a minute"
+msgstr "Предметов в минуту"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricLoad"
+msgid "Load"
+msgstr "Нагрузка"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricOutput"
+msgid "Output"
+msgstr "Производство"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricPoints"
+msgid "Points"
+msgstr "Очки"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricPowerFlow"
+msgid "Power in or out"
+msgstr "Приход или расход энергии"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricPowerOutput"
+msgid "Power output"
+msgstr "Выходная мощность"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricProduced"
+msgid "Power produced"
+msgstr "Выработка энергии"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricRoundTrip"
+msgid "Round trip"
+msgstr "Рейс туда и обратно"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricStock"
+msgid "Delivered stock"
+msgstr "Доставленный запас"
+
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchFlow"
 msgid "Flow Monitoring"
@@ -121,9 +216,34 @@ msgid "Hypermonitors"
 msgstr "Hypermonitors"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusBlocked"
+msgid "Can't unload"
+msgstr "Не может разгрузиться"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusDocked"
+msgid "Docked"
+msgstr "В порту"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusFlying"
+msgid "Flying"
+msgstr "В полёте"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusIdle"
 msgid "Idle"
 msgstr "Простаивает"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusLoading"
+msgid "Loading"
+msgstr "Загрузка"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoFuel"
+msgid "No fuel"
+msgstr "Нет топлива"
 
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusNoPower"
@@ -146,9 +266,19 @@ msgid "Running"
 msgstr "Работает"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusUnloading"
+msgid "Unloading"
+msgstr "Разгрузка"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,TextAmount"
 msgid "{0} {1}"
 msgstr "{0} {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextAt"
+msgid "at {0}"
+msgstr "место: {0}"
 
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,TextBatteries"
@@ -241,6 +371,16 @@ msgid "{0} {0}|plural(one=item,other=items)"
 msgstr "{0} {0}|plural(one=предмет,few=предмета,many=предметов,other=предмета)"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextKilometres"
+msgid "{0} km"
+msgstr "{0} км"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextLeft"
+msgid "{0} left"
+msgstr "осталось {0}"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,TextLosing"
 msgid "-{0}/min"
 msgstr "-{0}/мин"
@@ -259,6 +399,11 @@ msgstr "Основная"
 msgctxt "Hypermonitors,TextMegawatts"
 msgid "{0} MW"
 msgstr "{0} МВт"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMetres"
+msgid "{0} m"
+msgstr "{0} м"
 
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,TextMinutes"
@@ -286,6 +431,16 @@ msgid "{0} produced"
 msgstr "вырабатывается {0}"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextRoundTrip"
+msgid "round trip {0}"
+msgstr "туда и обратно {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextSeconds"
+msgid "{0} s"
+msgstr "{0} с"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,TextSensor"
 msgid "Sensor"
 msgstr "Датчик"
@@ -294,6 +449,11 @@ msgstr "Датчик"
 msgctxt "Hypermonitors,TextSunk"
 msgid "{0} sunk"
 msgstr "{0} (утилизировано)"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextTo"
+msgid "to {0}"
+msgstr "в: {0}"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiAlarmAbove"
@@ -361,6 +521,26 @@ msgid "No sensors on this network yet. Build a sensor on a belt, pipe or machine
 msgstr "В этой сети пока нет датчиков. Постройте датчик на ленте, трубе или машине, и он появится здесь."
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiFace"
+msgid "DISPLAY"
+msgstr "ДИСПЛЕЙ"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiFaceGraph"
+msgid "Graph"
+msgstr "График"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiFaceReading"
+msgid "Reading"
+msgstr "Показание"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiFaceSign"
+msgid "Big number"
+msgstr "Крупное число"
+
+#: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiHighest"
 msgid "Highest: {0}"
 msgstr "Максимум: {0}"
@@ -400,10 +580,15 @@ msgctxt "Hypermonitors,UiLoading"
 msgid "Loading the sensors..."
 msgstr "Загрузка датчиков..."
 
-#: HypermonitorsWidget.cpp
+#: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiLowest"
 msgid "Lowest: {0}"
 msgstr "Минимум: {0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiMetric"
+msgid "SHOWS"
+msgstr "ПОКАЗЫВАЕТ"
 
 #: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiMoreTotals"
@@ -536,6 +721,11 @@ msgid "{0} ({1})"
 msgstr "{0} ({1})"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitCoupons"
+msgid "coupons/min"
+msgstr "купонов/мин"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,UnitEnergy"
 msgid "MWh"
 msgstr "МВт·ч"
@@ -561,7 +751,22 @@ msgid "items"
 msgstr "шт."
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitMetres"
+msgid "m"
+msgstr "м"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitPoints"
+msgid "points/min"
+msgstr "очков/мин"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,UnitPower"
 msgid "MW"
 msgstr "МВт"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitSeconds"
+msgid "s"
+msgstr "с"
 

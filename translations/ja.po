@@ -80,6 +80,101 @@ msgctxt "Hypermonitors,HyperTabTip"
 msgid "Off: monitors, sensors and screens sit in the Logistics tab, just after the game's own belt monitor.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
 msgstr "オフ: モニター、センサー、スクリーンはロジスティクスタブで、ゲーム本来のコンベア・スループット・モニターのすぐ後ろに並ぶ。\n\nオン: 専用のHyperタブに移動する。他のHyper系MODを導入している場合は、同じタブを共有する。"
 
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricChange"
+msgid "Gain or loss"
+msgstr "増減"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricCharge"
+msgid "Charge"
+msgstr "充電量"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricContents"
+msgid "Contents"
+msgstr "内容量"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricCoupons"
+msgid "Coupons"
+msgstr "クーポン"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricDistance"
+msgid "Drone distance"
+msgstr "ドローンの残り距離"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricEfficiency"
+msgid "Efficiency"
+msgstr "効率"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricFill"
+msgid "How full"
+msgstr "充填率"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricFlow"
+msgid "Flow"
+msgstr "流量"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricFuelLeft"
+msgid "Fuel left"
+msgstr "燃料残量"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricFuelUse"
+msgid "Fuel use"
+msgstr "燃料消費量"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricItems"
+msgid "Items a minute"
+msgstr "毎分のアイテム数"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricLoad"
+msgid "Load"
+msgstr "負荷"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricOutput"
+msgid "Output"
+msgstr "生産量"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricPoints"
+msgid "Points"
+msgstr "ポイント"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricPowerFlow"
+msgid "Power in or out"
+msgstr "電力の出入り"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricPowerOutput"
+msgid "Power output"
+msgstr "出力電力"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricProduced"
+msgid "Power produced"
+msgstr "発電量"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricRoundTrip"
+msgid "Round trip"
+msgstr "往復時間"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricStock"
+msgid "Delivered stock"
+msgstr "配達済み在庫"
+
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchFlow"
 msgid "Flow Monitoring"
@@ -121,9 +216,34 @@ msgid "Hypermonitors"
 msgstr "Hypermonitors"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusBlocked"
+msgid "Can't unload"
+msgstr "荷下ろし不可"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusDocked"
+msgid "Docked"
+msgstr "ドッキング中"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusFlying"
+msgid "Flying"
+msgstr "飛行中"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusIdle"
 msgid "Idle"
 msgstr "停止中"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusLoading"
+msgid "Loading"
+msgstr "積み込み中"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoFuel"
+msgid "No fuel"
+msgstr "燃料なし"
 
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusNoPower"
@@ -146,9 +266,19 @@ msgid "Running"
 msgstr "稼働中"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusUnloading"
+msgid "Unloading"
+msgstr "荷下ろし中"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,TextAmount"
 msgid "{0} {1}"
 msgstr "{0} {1}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextAt"
+msgid "at {0}"
+msgstr "場所: {0}"
 
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,TextBatteries"
@@ -241,6 +371,16 @@ msgid "{0} {0}|plural(one=item,other=items)"
 msgstr "{0}個"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextKilometres"
+msgid "{0} km"
+msgstr "{0} km"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextLeft"
+msgid "{0} left"
+msgstr "残り {0}"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,TextLosing"
 msgid "-{0}/min"
 msgstr "-{0}/分"
@@ -259,6 +399,11 @@ msgstr "メイン"
 msgctxt "Hypermonitors,TextMegawatts"
 msgid "{0} MW"
 msgstr "{0} MW"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextMetres"
+msgid "{0} m"
+msgstr "{0} m"
 
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,TextMinutes"
@@ -286,6 +431,16 @@ msgid "{0} produced"
 msgstr "発電量{0}"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextRoundTrip"
+msgid "round trip {0}"
+msgstr "往復 {0}"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextSeconds"
+msgid "{0} s"
+msgstr "{0} 秒"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,TextSensor"
 msgid "Sensor"
 msgstr "センサー"
@@ -294,6 +449,11 @@ msgstr "センサー"
 msgctxt "Hypermonitors,TextSunk"
 msgid "{0} sunk"
 msgstr "{0}(シンク投入)"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,TextTo"
+msgid "to {0}"
+msgstr "行き先: {0}"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiAlarmAbove"
@@ -361,6 +521,26 @@ msgid "No sensors on this network yet. Build a sensor on a belt, pipe or machine
 msgstr "このネットワークにはまだセンサーがありません。ベルト、パイプ、機械にセンサーを建設すると、ここに表示されます。"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiFace"
+msgid "DISPLAY"
+msgstr "ディスプレイ"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiFaceGraph"
+msgid "Graph"
+msgstr "グラフ"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiFaceReading"
+msgid "Reading"
+msgstr "測定値"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiFaceSign"
+msgid "Big number"
+msgstr "大きな数字"
+
+#: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiHighest"
 msgid "Highest: {0}"
 msgstr "最高: {0}"
@@ -400,10 +580,15 @@ msgctxt "Hypermonitors,UiLoading"
 msgid "Loading the sensors..."
 msgstr "センサーを読み込み中..."
 
-#: HypermonitorsWidget.cpp
+#: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiLowest"
 msgid "Lowest: {0}"
 msgstr "最低: {0}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiMetric"
+msgid "SHOWS"
+msgstr "表示内容"
 
 #: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiMoreTotals"
@@ -536,6 +721,11 @@ msgid "{0} ({1})"
 msgstr "{0}（{1}）"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitCoupons"
+msgid "coupons/min"
+msgstr "クーポン/分"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,UnitEnergy"
 msgid "MWh"
 msgstr "MWh"
@@ -561,7 +751,22 @@ msgid "items"
 msgstr "個"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitMetres"
+msgid "m"
+msgstr "m"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitPoints"
+msgid "points/min"
+msgstr "ポイント/分"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,UnitPower"
 msgid "MW"
 msgstr "MW"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,UnitSeconds"
+msgid "s"
+msgstr "秒"
 

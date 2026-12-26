@@ -3,6 +3,7 @@
 // minutes and checks what sensors and screens read. Ends with "SELFTEST done: N passed, M failed". Save then and load it: the next
 // run finds its sensors, checks what the save kept, and ends the same way. The game must not pause (FG.DSAutoPause False). Never ship it.
 #include "Buildables/FGBuildableConveyorBelt.h"
+#include "Buildables/FGBuildableDroneStation.h"
 #include "Buildables/FGBuildableGeneratorFuel.h"
 #include "Buildables/FGBuildableManufacturer.h"
 #include "Buildables/FGBuildablePipeline.h"
@@ -12,6 +13,8 @@
 #include "FGBlueprintSubsystem.h"
 #include "FGBuildableSubsystem.h"
 #include "FGDismantleInterface.h"
+#include "FGDroneStationInfo.h"
+#include "FGDroneVehicle.h"
 #include "FGFactoryConnectionComponent.h"
 #include "FGGameState.h"
 #include "FGInventoryComponent.h"
@@ -38,7 +41,7 @@ struct FHypermonitorsSelfTest
     AFGBuildableStorage *SlowSource = nullptr, *FastSource = nullptr, *FastSink = nullptr;
     AFGBuildableConveyorBelt *Fast = nullptr;
     AFGBuildableManufacturer *Smelter = nullptr, *Packager = nullptr, *Unpowered = nullptr;
-    AFGBuildableGeneratorFuel *Burner = nullptr;
+    AFGBuildableGeneratorFuel *Burner = nullptr, *Coal = nullptr;
     AFGBuildablePowerPole *Pole = nullptr;
     AHypermonitorsSensor *OnSlow = nullptr, *OnFast = nullptr, *OnIngots = nullptr, *OnSmelter = nullptr, *OnPipe = nullptr, *OnTank = nullptr;
     TArray<AFGBuildable *> Machines; // one of each, only to put monitors on
@@ -49,6 +52,14 @@ struct FHypermonitorsSelfTest
     AFGBuildable *Sink = nullptr;
     AFGBuildableConveyorBelt *SinkBelt = nullptr;
     AHypermonitorsSensor *OnSink = nullptr;
+
+    // Two of the game's drone ports, 300 m apart; the drone of the first brings the second plates.
+    AFGBuildableDroneStation *Sends = nullptr, *Takes = nullptr;
+    AHypermonitorsSensor *OnSends = nullptr, *OnTakes = nullptr;
+    TArray<float> Left; // when the drone left home, in s
+    int32 Aboard = 0;
+    bool bWasHome = false, bFlew = false;
+    FTimerHandle PortTimer;
 
     template <class T> static UClass *Load(const TCHAR *Path)
     {
@@ -177,6 +188,13 @@ struct FHypermonitorsSelfTest
         Pole = Build<AFGBuildablePowerPole>(Factory(TEXT("PowerPoleMk1/Build_PowerPoleMk1")), At(3000, 15000));
         if (!SlowSource || !FastSource || !SlowSink || !FastSink || !Smelter || !IngotSink || !Packager || !Tank || !Unpowered || !Burner || !Pole)
             return Check(false, TEXT("buildings"));
+        // On no grid, so it burns nothing: coal, and its water beside it.
+        Coal = Build<AFGBuildableGeneratorFuel>(Factory(TEXT("GeneratorCoal/Build_GeneratorCoal")), At(-10000, 6000));
+        if (Coal)
+        {
+            Coal->GetFuelInventory()->AddStackToIndex(Coal->GetFuelInventoryIndex(), FInventoryStack(60, Coal->GetDefaultFuelClasses()[0].LoadSynchronous()), true);
+            Coal->GetFuelInventory()->AddStackToIndex(Coal->GetSupplementalResourceInventoryIndex(), FInventoryStack(20000, Coal->GetSupplementalResourceClass()), true);
+        }
         Fill(SlowSource->GetStorageInventory(), Plate, 4800);
         Fill(FastSource->GetStorageInventory(), Plate, 4800);
         Smelter->SetRecipe(Load<UFGRecipe>(TEXT("Recipes/Smelter/Recipe_IngotIron")));
@@ -615,6 +633,157 @@ struct FHypermonitorsSelfTest
         });
     }
 
+    // --- Drone ports ---
+    void BuildPorts()
+    {
+        UClass *Port = Factory(TEXT("DroneStation/Build_DroneStation"));
+        const FVector Middle = Base + FVector(-60000., 60000., 0.);
+        Sends = Build<AFGBuildableDroneStation>(Port, Middle);
+        Takes = Build<AFGBuildableDroneStation>(Port, Middle + FVector(30000., 0., 0.));
+        UClass *Class = LoadClass<AFGDroneVehicle>(nullptr, TEXT("/Game/FactoryGame/Buildable/Factory/DroneStation/BP_DroneTransport.BP_DroneTransport_C"));
+        if (!Check(Sends && Takes && Class, TEXT("two drone ports")))
+            return;
+        // 100 MW each, and a burner makes 30; Feed keeps them going with the sink's.
+        bool bPowered = Join(Sends, Takes);
+        for (int32 Index = 0; Index < 8; ++Index)
+            if (auto *Each = Build<AFGBuildableGeneratorFuel>(Factory(TEXT("GeneratorBiomass/Build_GeneratorBiomass_Automated")), Middle + FVector(2000. * Index, 8000., 0.)))
+            {
+                SinkBurners.Add(Each);
+                bPowered &= Join(Sends, Each);
+            }
+        Check(bPowered, TEXT("power for the drone ports"));
+        const FTransform Where(Sends->GetActorRotation(), Sends->GetDroneDockingLocation());
+        auto *Drone = World->SpawnActorDeferred<AFGDroneVehicle>(Class, Where, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        for (const TCHAR *Name : {TEXT("mDockingSequenceDuration"), TEXT("mTakeoffSequenceDuration"), TEXT("mTravelStartSequenceDuration")})
+            if (const auto *Field = FindFProperty<FFloatProperty>(AFGDroneVehicle::StaticClass(), Name)) // short trips, or this takes all day
+                Field->SetPropertyValue_InContainer(Drone, 3.f);
+        Drone->FinishSpawning(Where);
+        Sends->SetStationDrone(Drone);
+        if (Drone->GetHomeStation() != Sends)
+            Drone->SetHomeStation(Sends);
+        Takes->GetInfo()->SetBuildingTag_Implementation(TEXT("Iron Hub"));
+        Sends->GetInfo()->PairStation(Takes->GetInfo());
+        OnSends = Sense(Sends, Sends->GetActorLocation() + FVector(0., 0., 900.));
+        OnTakes = Sense(Takes, Takes->GetActorLocation() + FVector(0., 0., 900.));
+        UClass *Battery = Load<UFGItemDescriptor>(TEXT("Resource/Parts/Battery/Desc_Battery"));
+        World->GetTimerManager().SetTimer(PortTimer, FTimerDelegate::CreateWeakLambda(Mod, [this, Drone, Battery] {
+            Fill(Sends->GetFuelInventory(), Battery, 200);
+            Fill(Sends->GetInputInventory(), Plate, 3600);
+            if (Takes->GetOutputInventory()->GetNumItems(Plate) > 3600)
+                Takes->GetOutputInventory()->Remove(Plate, 1800);
+            const bool bHome = Drone->GetDockedStation() == Sends;
+            if (bWasHome && !bHome)
+            {
+                Left.Add(World->GetTimeSeconds());
+                Aboard = Drone->GetStorageInventory()->GetNumItems(Plate);
+            }
+            bWasHome = bHome;
+            const FHypermonitorsReading &Now = OnSends->GetReading();
+            bFlew |= Now.Status == EHypermonitorsStatus::Flying && Now.Place.Equals(TEXT("Iron Hub")) && Now.Away > 0.f && Now.Away <= 300.f;
+        }), .5f, true);
+    }
+    void Ports()
+    {
+        if (!OnSends || !OnTakes)
+            return;
+        const float Trip = Left.Num() > 1 ? (Left.Last() - Left[0]) / (Left.Num() - 1) : 0.f, Want = Trip > 0.f ? Aboard * 60.f / Trip : 0.f;
+        UE_LOG(LogHypermonitors, Display, TEXT("SELFTEST ports: %d trips of %.1f s with %d plates; the game says %.0f + %.0f a minute and %.1f s"), Left.Num(), Trip, Aboard,
+               Sends->GetInfo()->GetAverageTotalIncomingItemRate(), Sends->GetInfo()->GetAverageTotalOutgoingItemRate(), Sends->GetInfo()->GetAverageRoundTripTime());
+        Near(OnSends, EHypermonitorsKind::DronePort, Want, .15f, TEXT("the port that sends"));
+        Near(OnTakes, EHypermonitorsKind::DronePort, Want, .15f, TEXT("the port that takes"));
+        Check(*OnTakes->GetReading().Item == Plate && !OnTakes->GetReading().bMixed, TEXT("a port's item"));
+        Check(bFlew, TEXT("a port says where its drone flies and how far it is"));
+        const FHypermonitorsReading &Read = OnSends->GetReading();
+        Check(FMath::Abs(Read.Extra - Trip) < Trip * .25f, FString::Printf(TEXT("a round trip reads %.0f s (want %.0f)"), Read.Extra, Trip));
+        UE_LOG(LogHypermonitors, Display, TEXT("SELFTEST ports say \"%s\" and \"%s\""), *HypermonitorsText::Detail(Read).ToString(), *HypermonitorsText::Detail(OnTakes->GetReading()).ToString());
+        Chosen(OnTakes, EHypermonitorsMetric::Stock, float(Takes->GetOutputInventory()->GetNumItems(Plate)), .01f, TEXT("a port's stock"));
+        Chosen(OnSends, EHypermonitorsMetric::RoundTrip, Trip, .25f, TEXT("a port's round trip"));
+        World->GetTimerManager().ClearTimer(PortTimer);
+    }
+
+    // --- What is shown ---
+    /** By hand, so nothing else samples in between; and back to the main number. */
+    void Chosen(AHypermonitorsSensor *Sensor, EHypermonitorsMetric Metric, float Want, float Within, const TCHAR *What)
+    {
+        FHypermonitorsSensorSettings Set = Sensor->GetSettings();
+        Set.Metric = Metric;
+        Sensor->Configure(Set);
+        Sensor->Sample(.01f);
+        const FHypermonitorsReading &R = Sensor->GetReading();
+        Check(R.Metric == Metric && FMath::Abs(R.Value - Want) <= FMath::Abs(Want) * Within + .05f && Sensor->GetHistory().IsEmpty(),
+              FString::Printf(TEXT("%s: \"%s\", %.2f of %.2f (want %.2f); \"%s\""), What, *HypermonitorsText::Value(R).ToString(), R.Value, R.Max, Want, *HypermonitorsText::Detail(R).ToString()));
+        Set.Metric = EHypermonitorsMetric::Main;
+        Sensor->Configure(Set);
+        Sensor->Sample(.01f);
+    }
+    void Choices()
+    {
+        using enum EHypermonitorsMetric;
+        const FHypermonitorsReading Burns = OnBurner->GetReading(), Smelts = OnSmelter->GetReading(), Holds = OnTank->GetReading(), Sinks = OnSink->GetReading();
+        Chosen(OnBurner, FuelUse, Burns.Item ? Burns.Value * 60.f / UFGItemDescriptor::GetEnergyValue(Burns.Item) : -1.f, .1f, TEXT("a burner's fuel use"));
+        Chosen(OnBurner, FuelLeft, float(Burner->GetFuelInventory()->GetNumItems(Burns.Item)), .05f, TEXT("a burner's fuel left"));
+        if (AHypermonitorsSensor *OnCoal = Coal ? Sense(Coal, Coal->GetActorLocation()) : nullptr; Check(OnCoal != nullptr, TEXT("a sensor on a coal generator")))
+        {
+            Chosen(OnCoal, FuelLeft, 60.f, .02f, TEXT("coal left, not the water"));
+            FHypermonitorsSensorSettings Low = OnCoal->GetSettings();
+            Low.Metric = FuelLeft;
+            Low.AlarmBelow = 20.f;
+            OnCoal->Configure(Low);
+            const auto *Copy = CastChecked<UHypermonitorsSensorClipboard>(OnCoal->CopySettings_Implementation());
+            const FHypermonitorsSensorSettings Same = OnCoal->Pasting(*Copy), Other = OnFast->Pasting(*Copy);
+            Check(Same.Metric == FuelLeft && Same.AlarmBelow == 20.f && Other.Metric == Main && Other.AlarmBelow < 0.f, TEXT("a pasted alarm stays only on the same kind"));
+            OnCoal->Destroy();
+        }
+        for (const float Each : {.24f, 1.04f, 25.f})
+        {
+            FHypermonitorsReading Tickets;
+            Tickets.Kind = EHypermonitorsKind::Sink;
+            Tickets.Metric = Coupons;
+            FText Number, Unit;
+            Tickets.Value = Each;
+            HypermonitorsUi::Headline(Tickets, Number, Unit);
+            Check(Number.ToString() == FString::SanitizeFloat(Each, 0) && !Unit.IsEmpty(), FString::Printf(TEXT("coupons split: \"%s\" \"%s\""), *Number.ToString(), *Unit.ToString()));
+        }
+        Chosen(OnBurner, Percent, 100.f * Burns.Share(), .1f, TEXT("a burner's load"));
+        Chosen(OnSmelter, Percent, 100.f * Smelts.Share(), .05f, TEXT("a smelter's efficiency"));
+        Chosen(OnSmelter, Power, Smelts.Extra, .1f, TEXT("a smelter's power"));
+        Chosen(OnTank, Change, Holds.Extra, .25f, TEXT("a tank's gain"));
+        Chosen(OnBox, Percent, 100.f * OnBox->GetReading().Share(), .05f, TEXT("a container's fill"));
+        Chosen(OnPole, Produced, OnPole->GetReading().Extra, .1f, TEXT("a grid's power produced"));
+        Chosen(OnSink, Points, Sinks.Extra, .05f, TEXT("a sink's points"));
+        Chosen(OnPipe, Percent, 100.f * OnPipe->GetReading().Extra, .05f, TEXT("a pipe's fill"));
+
+        FHypermonitorsSensorSettings Set = OnSlow->GetSettings();
+        Set.Metric = FuelUse;
+        OnSlow->Configure(Set);
+        OnSlow->Sample(.01f);
+        Check(OnSlow->GetReading().Metric == Main && OnSlow->GetReading().Value > 0.f, TEXT("a number a belt doesn't have falls back to its own"));
+        Set.Metric = EHypermonitorsMetric(200);
+        Set.Face = EHypermonitorsFace(200);
+        OnSlow->Configure(Set);
+        Check(OnSlow->GetSettings().Metric == Main && OnSlow->GetSettings().Face == EHypermonitorsFace::Reading, TEXT("unknown choices are the usual ones"));
+
+        // A graph goes to the display, and to a screen that lists it.
+        Set = OnFast->GetSettings();
+        Set.Face = EHypermonitorsFace::Graph;
+        OnFast->Configure(Set);
+        FHypermonitorsScreenSettings Shown = Screen->GetSettings();
+        Screen->Configure(Shown, {OnFast->SessionId, OnSlow->SessionId});
+        Check(OnFast->Drawn.Num() >= 2 && OnFast->Drawn == OnFast->GetHistory() && Screen->GetRows().Num() == 2 && Screen->GetRows()[0].History == OnFast->GetHistory() && Screen->GetRows()[1].History.IsEmpty(),
+              FString::Printf(TEXT("a graph of %d points, on a screen too"), OnFast->Drawn.Num()));
+
+        FHypermonitorsRow A, B;
+        A.Reading = OnSmelter->GetReading();
+        A.Reading.Metric = Power;
+        A.Reading.Value = 4.f;
+        B = A;
+        B.Reading.Item = Plate;
+        const TArray<FHypermonitorsRow> Sum = HypermonitorsText::Totals({A, B});
+        Check(Sum.Num() == 1 && Sum[0].Reading.Value == 8.f && !Sum[0].Reading.Item, FString::Printf(TEXT("power used adds up over what is made: \"%s\""), Sum.Num() ? *HypermonitorsText::Value(Sum[0].Reading).ToString() : TEXT("")));
+        A.Reading.Metric = Percent;
+        Check(HypermonitorsText::Totals({A, A}).IsEmpty(), TEXT("shares don't add up"));
+    }
+
     // --- Over a save ---
     static constexpr const TCHAR *KeptName = TEXT("Kept belt"), *KeptTitle = TEXT("Kept screen");
     void Keep()
@@ -624,7 +793,12 @@ struct FHypermonitorsSelfTest
         Set.Network = TEXT("Saved");
         Set.AlarmBelow = 5.5f;
         Set.AlarmAbove = 777.f;
+        Set.Face = EHypermonitorsFace::Sign;
         OnSlow->Configure(Set);
+        FHypermonitorsSensorSettings Fuel = OnBurner->GetSettings();
+        Fuel.Name = TEXT("Kept fuel");
+        Fuel.Metric = EHypermonitorsMetric::FuelLeft;
+        OnBurner->Configure(Fuel);
         FHypermonitorsScreenSettings Shown;
         Shown.Title = KeptTitle;
         Shown.Network = TEXT("Saved");
@@ -636,7 +810,7 @@ struct FHypermonitorsSelfTest
     void Kept(AHypermonitorsSensor *Sensor)
     {
         const FHypermonitorsSensorSettings &Set = Sensor->GetSettings();
-        Check(Set.Network.Equals(TEXT("Saved")) && Set.AlarmBelow == 5.5f && Set.AlarmAbove == 777.f && Sensor->GetMount() == EHypermonitorsMount::Belt, TEXT("loaded: a sensor's settings and mount"));
+        Check(Set.Network.Equals(TEXT("Saved")) && Set.AlarmBelow == 5.5f && Set.AlarmAbove == 777.f && Sensor->GetMount() == EHypermonitorsMount::Belt && Set.Face == EHypermonitorsFace::Sign, TEXT("loaded: a sensor's settings and mount"));
         Check(Cast<AFGBuildableConveyorBelt>(Sensor->GetTarget()) != nullptr, FString::Printf(TEXT("loaded: attached to %s"), *GetNameSafe(Sensor->GetTarget())));
         for (TActorIterator<AHypermonitorsScreen> It(World); It; ++It)
             if (It->GetSettings().Title.Equals(KeptTitle))
@@ -654,6 +828,8 @@ struct FHypermonitorsSelfTest
             if (Cast<AFGBuildableResourceSink>(Each->GetTarget()))
                 OnSink = Each;
         Check(OnSink != nullptr, TEXT("loaded: a sink's sensor"));
+        const auto *Fuel = Mod->GetSensors().FindByPredicate([](const AHypermonitorsSensor *Each) { return Each->GetSettings().Name.Equals(TEXT("Kept fuel")); });
+        Check(Fuel && (*Fuel)->GetSettings().Metric == EHypermonitorsMetric::FuelLeft, TEXT("loaded: what a sensor shows"));
         Later(40.f, [this, Sensor] {
             if (OnSink)
                 SinkReads(TEXT("loaded: the sink"));
@@ -676,9 +852,12 @@ struct FHypermonitorsSelfTest
         if (!Test->BuildAll())
             return Test->Finish();
         Test->Screens();
+        Test->BuildPorts();
         // Machines average over the last minute or so.
         Test->Later(100.f, [Test] {
             Test->Readings();
+            Test->Choices();
+            Test->Ports();
             Test->Placing();
             Test->Speed();
             Test->Replace();

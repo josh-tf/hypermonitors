@@ -6,16 +6,15 @@
 #include "FGPlayerController.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HypermonitorsBuildings.h"
+#include "HypermonitorsGraph.h"
 #include "HypermonitorsStyle.h"
 #include "HypermonitorsSubsystem.h"
 #include "InputCoreTypes.h"
-#include "Rendering/DrawElements.h"
 #include "TimerManager.h"
 #include "UI/FGGameUI.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SWrapBox.h"
-#include "Widgets/SLeafWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Views/SListView.h"
 #include "Widgets/Views/STableRow.h"
@@ -23,7 +22,6 @@
 namespace
 {
 constexpr float WindowPollSeconds = 2.f;
-constexpr int32 GraphPoints = 60; // 10 minutes, one every 10 s
 
 bool IsTyping()
 {
@@ -44,62 +42,13 @@ TSharedRef<SWidget> WindowOption(const FText &Name, TFunction<bool()> Get, TFunc
         Surface(SNew(SBox).Visibility_Lambda([Get] { return Get() ? EVisibility::HitTestInvisible : EVisibility::Hidden; })[Surface(SNullWidget::NullWidget, FSlateColor(Orange), FMargin(0))],
                 FSlateColor(Well), FMargin(3)),
         FSlateColor(TextMuted), FMargin(2))];
-    return SNew(SButton).ButtonStyle(&ButtonStyle()).ContentPadding(FMargin(10, 5)).VAlign(VAlign_Center).OnClicked_Lambda([Flip] {
+    return SNew(SButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity(ButtonGrey).ContentPadding(FMargin(10, 5)).VAlign(VAlign_Center).OnClicked_Lambda([Flip] {
         Flip();
         return FReply::Handled();
     })[SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)[Tick] +
        SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Line(Name, 14)]];
 }
 } // namespace
-
-/** The last 10 minutes as a line, newest at the right, with the alarms as red lines across. */
-class SHypermonitorsGraph : public SLeafWidget
-{
-  public:
-    SLATE_BEGIN_ARGS(SHypermonitorsGraph) {}
-    SLATE_END_ARGS()
-
-    void Construct(const FArguments &) {}
-    void Show(const TArray<float> &InValues, float InBelow, float InAbove)
-    {
-        Values = InValues;
-        Below = InBelow;
-        Above = InAbove;
-        Invalidate(EInvalidateWidgetReason::Paint);
-    }
-    const TArray<float> &GetValues() const { return Values; }
-
-    virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(200., 120.); }
-    virtual int32 OnPaint(const FPaintArgs &, const FGeometry &Geometry, const FSlateRect &, FSlateWindowElementList &Out, int32 Layer, const FWidgetStyle &, bool) const override
-    {
-        if (Values.Num() < 2)
-            return Layer;
-        // From the lowest to the highest value or alarm, so both always show; a flat line runs through the middle.
-        float Low = FMath::Min(Values), High = FMath::Max(Values);
-        for (const float Alarm : {Below, Above})
-            if (Alarm >= 0.f)
-                Low = FMath::Min(Low, Alarm), High = FMath::Max(High, Alarm);
-        if (High - Low < FMath::Max(.01f, High * .001f))
-            Low -= 1.f, High += 1.f;
-        const FVector2f Size = Geometry.GetLocalSize();
-        const auto Y = [&](float Value) { return 3.f + (1.f - (Value - Low) / (High - Low)) * (Size.Y - 6.f); };
-        for (const float Alarm : {Below, Above})
-            if (Alarm >= 0.f)
-                FSlateDrawElement::MakeLines(Out, Layer, Geometry.ToPaintGeometry(), TArray<FVector2f>{FVector2f(0.f, Y(Alarm)), FVector2f(Size.X, Y(Alarm))}, ESlateDrawEffect::None,
-                                             HypermonitorsUi::Red, true, 1.5f);
-        const int32 Points = FMath::Max(GraphPoints, Values.Num());
-        TArray<FVector2f> Path;
-        Path.Reserve(Values.Num());
-        for (int32 At = 0; At < Values.Num(); ++At)
-            Path.Emplace(Size.X * float(Points - Values.Num() + At) / float(Points - 1), Y(Values[At]));
-        FSlateDrawElement::MakeLines(Out, Layer + 1, Geometry.ToPaintGeometry(), MoveTemp(Path), ESlateDrawEffect::None, HypermonitorsUi::Orange, true, 2.5f);
-        return Layer + 1;
-    }
-
-  private:
-    TArray<float> Values;
-    float Below = -1.f, Above = -1.f;
-};
 
 // --- Both windows ----------------------------------------------------------------------------------------------------
 
@@ -324,12 +273,40 @@ TSharedRef<SWidget> UHypermonitorsSensorWindow::Body()
                  SHorizontalBox::Slot().AutoWidth()[Line(NSLOCTEXT("Hypermonitors", "UiNow", "Now"), 12, TextMuted)]],
         FSlateColor(Well), FMargin(12, 8));
 
-    const auto WithUnit = [Read](const FText &Plain) {
-        return TAttribute<FText>::CreateLambda([Read, Plain] {
-            const FText Unit = HypermonitorsText::Unit(Read());
+    const auto WithUnit = [this, Read](const FText &Plain) {
+        return TAttribute<FText>::CreateLambda([this, Read, Plain] {
+            FHypermonitorsReading Picked = Read();
+            Picked.Metric = Metric;
+            const FText Unit = HypermonitorsText::Unit(Picked);
             return Unit.IsEmpty() ? Plain : FText::Format(NSLOCTEXT("Hypermonitors", "UiWithUnit", "{0} ({1})"), Plain, Unit);
         });
     };
+    // What it shows and how. Its alarms are in the unit of what is picked, so another pick clears them.
+    Metric = Read().Kind == EHypermonitorsKind::None ? Now.Metric : Read().Metric; // with nothing attached it isn't known, and stays
+    Face = Now.Face;
+    const auto Shows = SNew(SWrapBox).UseAllottedSize(true), Faces = SNew(SWrapBox).UseAllottedSize(true);
+    for (const EHypermonitorsMetric Each : AHypermonitorsSensor::MetricsOf(Read()))
+    {
+        FHypermonitorsReading Named = Read();
+        Named.Metric = Each;
+        Shows->AddSlot().Padding(0, 0, 8, 6)[Action(HypermonitorsText::Metric(Named), [this, Each] {
+            if (Metric != Each)
+            {
+                Metric = Each;
+                for (const TSharedPtr<SEditableTextBox> &Box : {BelowField, AboveField})
+                    if (Box)
+                        Box->SetText(FText::GetEmpty());
+            }
+            return FReply::Handled();
+        }, [this, Each] { return Metric == Each; })];
+    }
+    for (const auto &[Each, Name] : {TPair<EHypermonitorsFace, FText>(EHypermonitorsFace::Reading, NSLOCTEXT("Hypermonitors", "UiFaceReading", "Reading")),
+                                     TPair<EHypermonitorsFace, FText>(EHypermonitorsFace::Graph, NSLOCTEXT("Hypermonitors", "UiFaceGraph", "Graph")),
+                                     TPair<EHypermonitorsFace, FText>(EHypermonitorsFace::Sign, NSLOCTEXT("Hypermonitors", "UiFaceSign", "Big number"))})
+        Faces->AddSlot().Padding(0, 0, 8, 6)[Action(Name, [this, Each] {
+            Face = Each;
+            return FReply::Handled();
+        }, [this, Each] { return Face == Each; })];
     const FText Off = NSLOCTEXT("Hypermonitors", "UiAlarmOff", "Off");
     const auto Fields =
         SNew(SVerticalBox) +
@@ -341,6 +318,13 @@ TSharedRef<SWidget> UHypermonitorsSensorWindow::Body()
              SHorizontalBox::Slot().FillWidth(1)[Field(NSLOCTEXT("Hypermonitors", "UiNetwork", "NETWORK"), NetworkField, Now.Network, HypermonitorsText::NetworkName(FString()),
                                                        FHypermonitorsSensorSettings::MaxNetwork)]] +
         SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 6)[NetworkButtons()] +
+        SVerticalBox::Slot().AutoHeight()
+            [SNew(SHorizontalBox) +
+             SHorizontalBox::Slot().FillWidth(3).Padding(0, 0, 14, 0)
+                 [SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)[WindowLabel(NSLOCTEXT("Hypermonitors", "UiMetric", "SHOWS"))] + SVerticalBox::Slot().AutoHeight()[Shows]] +
+             SHorizontalBox::Slot().FillWidth(2)
+                 [SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)[WindowLabel(NSLOCTEXT("Hypermonitors", "UiFace", "DISPLAY"))] +
+                  SVerticalBox::Slot().AutoHeight()[Faces]]] +
         SVerticalBox::Slot().AutoHeight()
             [SNew(SHorizontalBox) +
              SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 14, 0)
@@ -398,6 +382,8 @@ bool UHypermonitorsSensorWindow::Apply()
     FHypermonitorsSensorSettings Typed = Sensor->GetSettings();
     Typed.Name = NameField->GetText().ToString();
     Typed.Network = TypedNetwork();
+    Typed.Metric = Metric;
+    Typed.Face = Face;
     const auto Wrong = [](const TSharedPtr<SEditableTextBox> &Box, const FText &Why) {
         Box->SetError(Why);
         FSlateApplication::Get().SetKeyboardFocus(Box);
@@ -406,7 +392,7 @@ bool UHypermonitorsSensorWindow::Apply()
     const FText NotANumber = NSLOCTEXT("Hypermonitors", "UiNotANumber", "Type a number from 0 up, or leave it blank for no alarm.");
     if (!HypermonitorsUi::ParseAmount(BelowField->GetText().ToString(), Typed.AlarmBelow))
         return Wrong(BelowField, NotANumber);
-    if (Typed.AlarmBelow == 0.f)
+    if (Typed.AlarmBelow == 0.f && Metric != EHypermonitorsMetric::Change) // a gain can be a loss
         return Wrong(BelowField, NSLOCTEXT("Hypermonitors", "UiBelowZero", "Nothing reads below 0. Type 1 to be warned when it stops or runs empty."));
     if (!HypermonitorsUi::ParseAmount(AboveField->GetText().ToString(), Typed.AlarmAbove))
         return Wrong(AboveField, NotANumber);
@@ -630,7 +616,7 @@ TSharedRef<ITableRow> UHypermonitorsScreenWindow::MakeRow(FItem Item, const TSha
         .Padding(FMargin(0, 0, 0, 2))
         .ShowSelection(false)
             [SNew(SHorizontalBox) +
-             SHorizontalBox::Slot().FillWidth(1)[SNew(SButton).ButtonStyle(&ButtonStyle()).ContentPadding(FMargin(4, 2)).VAlign(VAlign_Center).OnClicked_Lambda([this, Id] {
+             SHorizontalBox::Slot().FillWidth(1)[SNew(SButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity(ButtonGrey).ContentPadding(FMargin(4, 2)).VAlign(VAlign_Center).OnClicked_Lambda([this, Id] {
                  Toggle(Id);
                  return FReply::Handled();
              })[SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)[Number] +

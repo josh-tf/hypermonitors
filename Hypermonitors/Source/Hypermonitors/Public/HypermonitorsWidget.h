@@ -69,6 +69,9 @@ class HYPERMONITORS_API UHypermonitorsSensorWindow : public UHypermonitorsWindow
     FString TypedNetwork() const;
     TSharedPtr<SEditableTextBox> NameField, NetworkField, BelowField, AboveField;
     TSharedPtr<class SHypermonitorsGraph> Graph;
+    /** As picked, until Save. */
+    EHypermonitorsMetric Metric = EHypermonitorsMetric::Main;
+    EHypermonitorsFace Face = EHypermonitorsFace::Reading;
     bool bListed = false;
 };
 

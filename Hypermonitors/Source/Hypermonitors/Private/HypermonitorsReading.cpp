@@ -1,6 +1,7 @@
 // Measuring: what a sensor's target does now. Server only; no text here (docs/design.md, "Rules").
 #include "Buildables/FGBuildableCircuitSwitch.h"
 #include "Buildables/FGBuildableConveyorBelt.h"
+#include "Buildables/FGBuildableDroneStation.h"
 #include "Buildables/FGBuildableFactory.h"
 #include "Buildables/FGBuildableGenerator.h"
 #include "Buildables/FGBuildableGeneratorFuel.h"
@@ -15,6 +16,8 @@
 #include "Buildables/FGBuildableConveyorLift.h"
 #include "Buildables/FGBuildableResourceSink.h"
 #include "Buildables/FGBuildableStorage.h"
+#include "FGDroneStationInfo.h"
+#include "FGDroneVehicle.h"
 #include "FGFactoryConnectionComponent.h"
 #include "FGFluidIntegrantInterface.h"
 #include "FGInventoryComponent.h"
@@ -46,6 +49,36 @@ void Note(FHypermonitorsReading &Reading, TSubclassOf<UFGItemDescriptor> Item)
         return;
     Reading.bMixed = *Reading.Item != nullptr;
     Reading.Item = Reading.bMixed ? TSubclassOf<UFGItemDescriptor>() : Item;
+}
+
+/** What a box holds, and could hold. */
+void Contents(const UFGInventoryComponent &Box, FHypermonitorsReading &Reading, float &Value, float &Max)
+{
+    int64 Held = 0, Room = 0;
+    TArray<int32> Empty;
+    TSubclassOf<UFGItemDescriptor> First;
+    FInventoryStack Stack;
+    for (int32 Slot = 0; Slot < Box.GetSizeLinear(); ++Slot)
+    {
+        const bool bStack = Box.GetStackFromIndex(Slot, Stack) && Stack.HasItems();
+        if (!bStack)
+        {
+            Empty.Add(Slot);
+            continue;
+        }
+        const TSubclassOf<UFGItemDescriptor> Class = Stack.Item.GetItemClass();
+        if (!First)
+            First = Class;
+        Note(Reading, Class);
+        Held += Stack.NumItems;
+        Room += Box.GetSlotSize(Slot, Class);
+    }
+    // Empty slots count as room for what it holds; an empty container could take anything, so it has no known maximum.
+    if (First)
+        for (const int32 Slot : Empty)
+            Room += Box.GetSlotSize(Slot, First);
+    Value = float(Held);
+    Max = float(Room);
 }
 
 EHypermonitorsStatus StatusOf(const AFGBuildableFactory &Machine)
@@ -98,6 +131,7 @@ bool FHypermonitorsReading::DiffersFrom(const FHypermonitorsReading &Other) cons
         return By > 0.05f && By > 0.005f * FMath::Max(FMath::Abs(A), FMath::Abs(B));
     };
     return Kind != Other.Kind || Status != Other.Status || Alarm != Other.Alarm || Item != Other.Item || bMixed != Other.bMixed || Target != Other.Target ||
+           Metric != Other.Metric || Moved(Base, Other.Base) || Moved(BaseMax, Other.BaseMax) || Moved(Away, Other.Away) || !Place.Equals(Other.Place) ||
            Moved(Value, Other.Value) || Moved(Max, Other.Max) || Moved(Extra, Other.Extra) || FMath::Abs(Coupons - Other.Coupons) > 0.005f * FMath::Max(1.f, Coupons);
 }
 
@@ -129,6 +163,8 @@ EHypermonitorsKind AHypermonitorsSensor::KindOf(const AFGBuildable *Building)
         return EHypermonitorsKind::Grid;
     if (Building->IsA<AFGBuildableResourceSink>())
         return EHypermonitorsKind::Sink;
+    if (Building->IsA<AFGBuildableDroneStation>())
+        return EHypermonitorsKind::DronePort;
     const auto *Factory = Cast<AFGBuildableFactory>(Building);
     return Factory && Factory->RunsOnPower() ? EHypermonitorsKind::Consumer : EHypermonitorsKind::None;
 }
@@ -307,6 +343,224 @@ void AHypermonitorsSensor::MeasureSink(FHypermonitorsReading &Now, AFGBuildableF
     Now.Coupons = Now.Value * CouponsEach;
 }
 
+void AHypermonitorsSensor::MeasurePort(FHypermonitorsReading &Now, AFGBuildableDroneStation &Port, float Seconds)
+{
+    PortClock += Seconds;
+    // A drone's cargo changes only at a port, so the difference since the last look is what it left or took here. It is docked for
+    // seconds before and after, however fast it unloads. One more look after it left, for the last moment.
+    // ponytail: the same item unloaded and loaded again between two looks counts as the difference.
+    const auto CargoOf = [](const AFGDroneVehicle &Drone) {
+        TMap<TSubclassOf<UFGItemDescriptor>, int32> Out;
+        FInventoryStack Stack;
+        if (const UFGInventoryComponent *Box = Drone.GetStorageInventory())
+            for (int32 Slot = 0; Slot < Box->GetSizeLinear(); ++Slot)
+                if (Box->GetStackFromIndex(Slot, Stack) && Stack.HasItems())
+                    Out.FindOrAdd(Stack.Item.GetItemClass()) += Stack.NumItems;
+        return Out;
+    };
+    if (const AFGDroneVehicle *Drone = Visitor.Get())
+    {
+        TMap<TSubclassOf<UFGItemDescriptor>, int32> Cargo = CargoOf(*Drone);
+        const auto Compare = [this](const auto &A, const auto &B, bool bBoth) {
+            for (const auto &[Item, Count] : A)
+                if (const int32 *Other = B.Find(Item); (bBoth || !Other) && Count != (Other ? *Other : 0))
+                {
+                    if (!Moved)
+                        Carried.Reset();
+                    Moved += FMath::Abs(Count - (Other ? *Other : 0));
+                    Carried.Add(Item);
+                }
+        };
+        Compare(Cargo, VisitorCargo, true);
+        Compare(VisitorCargo, Cargo, false);
+        VisitorCargo = MoveTemp(Cargo);
+    }
+    if (AFGDroneVehicle *Docked = Port.GetDockedDrone(); Docked != Visitor.Get())
+    {
+        if (Moved)
+        {
+            Visits.Add({PortClock, Moved});
+            if (Visits.Num() > 8)
+                Visits.RemoveAt(0);
+        }
+        Moved = 0;
+        Visitor = Docked;
+        VisitorCargo = Docked ? CargoOf(*Docked) : TMap<TSubclassOf<UFGItemDescriptor>, int32>();
+    }
+    for (const TSubclassOf<UFGItemDescriptor> &Item : Carried)
+        HypermonitorsMeasuring::Note(Now, Item);
+
+    const AFGDroneStationInfo *Info = Port.GetInfo();
+    if (Visits.Num() >= 2)
+    {
+        float Items = 0.f, Longest = 0.f;
+        for (int32 At = 1; At < Visits.Num(); ++At)
+        {
+            Items += Visits[At].Items;
+            Longest = FMath::Max(Longest, Visits[At].At - Visits[At - 1].At);
+        }
+        // Overdue drones bring it down, and after three times the longest wait it has stopped.
+        const float Since = PortClock - Visits.Last().At, Time = Visits.Last().At - Visits[0].At + FMath::Max(0.f, Since - Longest);
+        Now.Value = Since > 3.f * Longest ? 0.f : FMath::RoundToFloat(Items * 60.f / FMath::Max(1.f, Time));
+    }
+    else if (Info && PortClock < 600.f) // not seen two visits yet: what the game remembers, which it also saves
+        Now.Value = FMath::RoundToFloat(Info->GetAverageTotalIncomingItemRate() + Info->GetAverageTotalOutgoingItemRate());
+
+    Now.Status = HypermonitorsMeasuring::StatusOf(Port);
+    const AFGDroneVehicle *Drone = Port.GetStationDrone();
+    const bool bOff = Now.Status == EHypermonitorsStatus::Paused || Now.Status == EHypermonitorsStatus::NoPower;
+    if (!Drone || !Info)
+    {
+        // Only others' drones come here.
+        if (!bOff)
+            Now.Status = Port.GetItemTransferringStage() == EItemTransferringStage::ITS_UNLOAD ? EHypermonitorsStatus::Unloading
+                         : Port.GetItemTransferringStage() == EItemTransferringStage::ITS_LOAD ? EHypermonitorsStatus::Loading
+                         : Now.Value > 0.f                                                     ? EHypermonitorsStatus::Running
+                                                                                               : EHypermonitorsStatus::Idle;
+        return;
+    }
+    Now.Extra = FMath::RoundToFloat(Info->GetAverageRoundTripTime());
+    const AFGBuildableDroneStation *At = Drone->GetDockedStation();
+    EHypermonitorsStatus Doing = EHypermonitorsStatus::Docked;
+    switch (Info->GetDroneStatus())
+    {
+    case EDroneStatus::EDS_LOADING:
+        Doing = EHypermonitorsStatus::Loading;
+        break;
+    case EDroneStatus::EDS_UNLOADING:
+        Doing = EHypermonitorsStatus::Unloading;
+        break;
+    case EDroneStatus::EDS_TAKEOFF:
+    case EDroneStatus::EDS_EN_ROUTE:
+    case EDroneStatus::EDS_DOCKING:
+        Doing = EHypermonitorsStatus::Flying;
+        At = Drone->GetCurrentDestinationStation();
+        if (At) // in steps, so a drone far away isn't sent anew all the time
+        {
+            const float Metres = FVector::Dist2D(Drone->GetActorLocation(), At->GetActorLocation()) / 100.f, Step = Metres < 1000.f ? 10.f : 100.f;
+            Now.Away = FMath::RoundToFloat(Metres / Step) * Step;
+        }
+        break;
+    case EDroneStatus::EDS_NOT_ENOUGH_FUEL:
+        Doing = EHypermonitorsStatus::NoFuel;
+        break;
+    case EDroneStatus::EDS_CANNOT_UNLOAD:
+        Doing = EHypermonitorsStatus::Blocked;
+        break;
+    default:
+        break;
+    }
+    if (!bOff) // a drone in the air says more than its port, but one that can't leave does not
+        Now.Status = Doing;
+    if (At && At != &Port && At->GetInfo())
+        Now.Place = At->GetInfo()->GetBuildingTag_Implementation().Left(FHypermonitorsSensorSettings::MaxName);
+}
+
+TArray<EHypermonitorsMetric> AHypermonitorsSensor::MetricsOf(const FHypermonitorsReading &Reading)
+{
+    using enum EHypermonitorsMetric;
+    switch (Reading.Kind)
+    {
+    case EHypermonitorsKind::Belt:
+    case EHypermonitorsKind::Pipe:
+        return {Main, Percent};
+    case EHypermonitorsKind::Machine:
+        return {Main, Percent, Power};
+    case EHypermonitorsKind::Generator:
+        return Reading.Target && Reading.Target->IsChildOf<AFGBuildableGeneratorFuel>() ? TArray<EHypermonitorsMetric>{Main, Percent, FuelUse, FuelLeft} : TArray<EHypermonitorsMetric>{Main, Percent};
+    case EHypermonitorsKind::Storage:
+    case EHypermonitorsKind::Tank:
+    case EHypermonitorsKind::PowerStorage:
+        return {Main, Percent, Change};
+    case EHypermonitorsKind::Grid:
+        return {Main, Produced, Percent};
+    case EHypermonitorsKind::Sink:
+        return {Main, Points, Coupons};
+    case EHypermonitorsKind::DronePort:
+        return {Main, Stock, RoundTrip, Distance};
+    default:
+        return {Main};
+    }
+}
+
+void AHypermonitorsSensor::Choose(FHypermonitorsReading &Now) const
+{
+    using enum EHypermonitorsMetric;
+    Now.Base = Now.Value;
+    Now.BaseMax = Now.Max;
+    Now.Metric = MetricsOf(Now).Contains(Settings.Metric) ? Settings.Metric : Main;
+    if (Now.Metric == Main)
+        return;
+    const auto *Burner = Cast<AFGBuildableGeneratorFuel>(Target);
+    if (Burner && !Now.Item && (Now.Metric == FuelUse || Now.Metric == FuelLeft)) // run dry: it still burns m³
+        if (const auto Fuels = Burner->GetDefaultFuelClasses(); Fuels.Num())
+            if (UClass *Fuel = Fuels[0].LoadSynchronous(); Fuel && UFGItemDescriptor::GetForm(Fuel) != EResourceForm::RF_SOLID)
+                Now.Item = Fuel;
+    const float Litres = Now.IsFluid() ? .001f : 1.f; // fluids are counted in litres
+    float Value = 0.f, Max = 0.f;
+    switch (Now.Metric)
+    {
+    case Percent:
+        Value = 100.f * (Now.Kind == EHypermonitorsKind::Pipe ? Now.Extra : FMath::Max(0.f, Now.Share()));
+        Max = 100.f;
+        break;
+    case Power:
+        Value = Now.Extra;
+        Max = Cast<AFGBuildableFactory>(Target) ? CastChecked<AFGBuildableFactory>(Target)->GetProducingPowerConsumption() : 0.f;
+        break;
+    case Change:
+    case Points:
+    case RoundTrip:
+        Value = Now.Extra;
+        break;
+    case Produced:
+        Value = Now.Extra;
+        Max = Now.BaseMax;
+        break;
+    case Coupons:
+        Value = Now.Coupons;
+        break;
+    case Distance:
+        Value = Now.Away;
+        break;
+    case FuelUse: // MW is MJ a second, and a fuel's energy is in MJ
+        if (const float Energy = Now.Item ? UFGItemDescriptor::GetEnergyValue(Now.Item) : 0.f; Energy > 0.f)
+        {
+            Value = Now.Base * 60.f / Energy * Litres;
+            Max = Now.BaseMax * 60.f / Energy * Litres;
+        }
+        break;
+    case FuelLeft:
+        if (const UFGInventoryComponent *Fuel = Burner ? Burner->GetFuelInventory() : nullptr)
+        {
+            const int32 Slot = Burner->GetFuelInventoryIndex(); // another has a coal or nuclear plant's water
+            FInventoryStack Held;
+            if (Fuel->GetStackFromIndex(Slot, Held) && Held.HasItems())
+            {
+                Now.Item = Held.Item.GetItemClass(); // between two loads, or with the grid off, it burns nothing
+                Value = Held.NumItems;
+            }
+            Max = Now.Item ? Fuel->GetSlotSize(Slot, Now.Item) : 0.f;
+            const float Each = Now.IsFluid() ? .001f : 1.f;
+            Value *= Each;
+            Max *= Each;
+        }
+        break;
+    case Stock:
+        if (const auto *Port = Cast<AFGBuildableDroneStation>(Target); Port && Port->GetOutputInventory())
+        {
+            Now.Item = nullptr;
+            Now.bMixed = false;
+            HypermonitorsMeasuring::Contents(*Port->GetOutputInventory(), Now, Value, Max);
+        }
+        break;
+    default:
+        break;
+    }
+    Now.Value = Value;
+    Now.Max = Max;
+}
+
 FHypermonitorsReading AHypermonitorsSensor::Measure(float Seconds)
 {
     using namespace HypermonitorsMeasuring;
@@ -396,31 +650,7 @@ FHypermonitorsReading AHypermonitorsSensor::Measure(float Seconds)
         const UFGInventoryComponent *Box = CastChecked<AFGBuildableStorage>(Building)->GetStorageInventory();
         if (!Box)
             break;
-        int64 Held = 0, Room = 0;
-        TArray<int32> Empty;
-        TSubclassOf<UFGItemDescriptor> First;
-        FInventoryStack Stack;
-        for (int32 Slot = 0; Slot < Box->GetSizeLinear(); ++Slot)
-        {
-            const bool bStack = Box->GetStackFromIndex(Slot, Stack) && Stack.HasItems();
-            if (!bStack)
-            {
-                Empty.Add(Slot);
-                continue;
-            }
-            const TSubclassOf<UFGItemDescriptor> Class = Stack.Item.GetItemClass();
-            if (!First)
-                First = Class;
-            Note(Now, Class);
-            Held += Stack.NumItems;
-            Room += Box->GetSlotSize(Slot, Class);
-        }
-        // Empty slots count as room for what it holds; an empty container could take anything, so it has no known maximum.
-        if (First)
-            for (const int32 Slot : Empty)
-                Room += Box->GetSlotSize(Slot, First);
-        Now.Value = float(Held);
-        Now.Max = float(Room);
+        Contents(*Box, Now, Now.Value, Now.Max);
         Now.Extra = FMath::RoundToFloat(NetChangeOf(Now.Value, Seconds));
         break;
     }
@@ -452,11 +682,15 @@ FHypermonitorsReading AHypermonitorsSensor::Measure(float Seconds)
     case EHypermonitorsKind::Sink:
         MeasureSink(Now, *CastChecked<AFGBuildableFactory>(Building));
         break;
+    case EHypermonitorsKind::DronePort:
+        MeasurePort(Now, *CastChecked<AFGBuildableDroneStation>(Building), Seconds);
+        break;
     default:
         break;
     }
+    Choose(Now);
     // Whatever another mod's building answers, only finite numbers go out.
-    for (float *Number : {&Now.Value, &Now.Max, &Now.Extra, &Now.Coupons})
+    for (float *Number : {&Now.Value, &Now.Max, &Now.Extra, &Now.Coupons, &Now.Base, &Now.BaseMax})
         if (!FMath::IsFinite(*Number))
             *Number = 0.f;
     return Now;
@@ -477,12 +711,18 @@ void AHypermonitorsSensor::Sample(float Seconds)
         }
     }
     else if (TargetKind != KindOf(Target))
+    {
+        if (TargetKind == EHypermonitorsKind::Consumer) // a drone port saved by 0.1.0: its alarms were in MW
+            Settings.AlarmBelow = Settings.AlarmAbove = -1.f;
         RememberTarget(); // not at BeginPlay: on a load its target may not have begun yet. A save can have an older kind for it.
+        FlushNetDormancy();
+    }
     Age += Seconds;
     FHypermonitorsReading Now = Measure(Seconds);
 
     EHypermonitorsAlarm Alarm = EHypermonitorsAlarm::None;
-    if (Now.Kind != EHypermonitorsKind::None && Age >= SettleSeconds)
+    if (Now.Kind != EHypermonitorsKind::None && Age >= SettleSeconds &&
+        !(Now.Kind == EHypermonitorsKind::DronePort && Now.Metric == EHypermonitorsMetric::Main && Visits.Num() < 2 && PortClock < 600.f)) // not known yet
         Alarm = Settings.AlarmBelow >= 0.f && Now.Value < Settings.AlarmBelow   ? EHypermonitorsAlarm::Low
                 : Settings.AlarmAbove >= 0.f && Now.Value > Settings.AlarmAbove ? EHypermonitorsAlarm::High
                                                                                 : EHypermonitorsAlarm::None;
@@ -499,6 +739,12 @@ void AHypermonitorsSensor::Sample(float Seconds)
         if (History.Num() >= HistoryPoints)
             History.RemoveAt(0);
         History.Add(Now.Value);
+        if (Settings.Face == EHypermonitorsFace::Graph)
+        {
+            Drawn = History;
+            FlushNetDormancy();
+            Refresh();
+        }
     }
     if (!Now.DiffersFrom(Reading))
         return;

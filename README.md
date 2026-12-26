@@ -2,7 +2,7 @@
 
 ![Hypermonitors](docs/media/banner.png)
 
-An unofficial [Satisfactory](https://www.satisfactorygame.com/) mod that shows what your factory is doing. Put a monitor on a belt, pipe, machine, storage container or power pole and read its flow, stock or power on the spot. Build a screen and it lists all of them in one place, with alarms for the lines that need you.
+An unofficial [Satisfactory](https://www.satisfactorygame.com/) mod that shows what your factory is doing. Put a monitor on a belt, pipe, machine, storage container, drone port or power pole and read its flow, stock or power on the spot, as numbers or a graph. Build a screen and it lists all of them in one place, with alarms for the lines that need you.
 
 Built for Satisfactory 1.2.6 (CL520140) with SML 3.12.1. Windows client, plus Windows and Linux dedicated servers. In beta.
 
@@ -40,6 +40,7 @@ The bar on a display is the reading against its maximum.
 | AWESOME Sink, Hyper Sink | items sunk a minute, with coupons and points a minute | the speed of the belt that feeds it |
 | Power storage | MWh stored, and the time to full or empty | how much it holds |
 | Power pole, switch | MW the grid uses | MW the grid can make |
+| Drone port | items a minute that drones bring and take, what its drone is doing, where it is flying and how far it has left | none |
 | Any other factory building | MW it uses | the most it can use |
 
 ## Monitors and sensors
@@ -54,7 +55,29 @@ The light on each one shows its state from a distance:
 
 ![The four lights: green for running, orange for stopped, red for an alarm or no power, grey for nothing attached](docs/media/lineup-lights.png)
 
-**Alarms.** Each monitor and sensor can have a low and a high alarm. In alarm its light turns red, and so does its row on every screen, which moves to the top.
+![Items a minute, a graph and the drone's distance, on three displays of a drone port](docs/media/lineup-drones.png)
+
+**What it shows.** Pick another number in the monitor's window. Its alarms, graph and rows on screens follow.
+
+| On | You can also show |
+| --- | --- |
+| Belt | load |
+| Pipe | how full it is |
+| Machine, miner, extractor | efficiency, power used |
+| Generator | load, and for those that burn fuel: fuel use and fuel left |
+| Storage container, fluid buffer | how full it is, gain or loss a minute |
+| Power storage | how full it is, power in or out |
+| Power pole, switch | power produced, load |
+| AWESOME Sink, Hyper Sink | points or coupons a minute |
+| Drone port | delivered stock, round trip time, distance its drone has left |
+
+**How it looks.** Each display can be the usual reading, a graph of the last 10 minutes, or one big number.
+
+![One generator's power as a reading, a graph and a big number](docs/media/lineup-looks.png)
+
+Screens set to Tiles use the same look, for the first 16 monitors on the screen, and a screen with one monitor fills with it.
+
+**Alarms.** Each monitor and sensor can have a low and a high alarm. On **Gain or loss** or **Power in or out**, a low alarm of 0 warns you when it starts to drain. In alarm its light turns red, and so does its row on every screen, which moves to the top.
 
 ## Screens
 
@@ -65,6 +88,8 @@ The light on each one shows its state from a distance:
 **Networks.** A network is just a name, so give a factory's monitors the same one. A screen shows one network or all of them, or only the monitors you pick, in your order.
 
 **Layout.** Rows and text grow to fill the screen, so four monitors read from much further away than twenty. The screen's window also has One column, Two columns and Tiles, where each monitor gets a box of its own. If there are more than fit, it turns the page every 8 seconds, up to 96 monitors a screen. It can also add up the totals per item.
+
+![A Large Monitor Screen in Tiles, with graphs, readings and big numbers side by side](docs/media/lineup-tiles.png)
 
 **Copy and paste** settings between monitors, or between screens, with the game's own keys. Blueprints keep names, networks and what each screen shows.
 
@@ -106,7 +131,7 @@ Hypermonitors follows your game's language: English and 12 more. They are machin
 bash scripts/build.sh
 ```
 
-The banner, logo and line-ups in `docs/media` come from `node scripts/make-banner.mjs`.
+The pictures in `docs/media` come from `node scripts/make-banner.mjs`.
 
 `scripts/self-test.sh` builds a version for the Linux dedicated server, into `out/Hypermonitors`, that checks the mod in the game. It takes its content from the last full build, so run `scripts/build.sh` first. Never ship that build.
 

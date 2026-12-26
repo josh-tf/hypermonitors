@@ -22,7 +22,8 @@ enum class EHypermonitorsKind : uint8
     PowerStorage, // MWh
     Grid,         // MW used, of capacity
     Consumer,     // MW: a building that makes nothing
-    Sink          // items/min sunk. Saved by number, so new kinds go last.
+    Sink,         // items/min sunk
+    DronePort     // items/min that drones bring and take. Saved by number, so new kinds go last.
 };
 
 UENUM()
@@ -32,7 +33,41 @@ enum class EHypermonitorsStatus : uint8
     Running,
     Idle,
     Paused,
-    NoPower
+    NoPower,
+    // A drone port's drone
+    Loading,
+    Unloading,
+    Flying,
+    Docked,
+    NoFuel,
+    Blocked // can't unload
+};
+
+/** Which number a sensor reads. AHypermonitorsSensor::MetricsOf says which a kind has. Saved by number, so new ones go last. */
+UENUM()
+enum class EHypermonitorsMetric : uint8
+{
+    Main,      // the kind's own (EHypermonitorsKind)
+    Percent,   // of the most it can be: load, efficiency or how full
+    Power,     // MW used
+    Change,    // of what is stored, a minute; MW for power storage
+    FuelUse,   // items or m³/min
+    FuelLeft,  // items or m³
+    Produced,  // MW on the grid
+    Points,    // a minute
+    Coupons,   // a minute
+    Stock,     // items brought to a drone port and not taken yet
+    RoundTrip, // s
+    Distance   // m the port's drone still has to fly
+};
+
+/** How a monitor's display, and a screen's tile, shows it. */
+UENUM()
+enum class EHypermonitorsFace : uint8
+{
+    Reading,
+    Graph, // the last 10 minutes
+    Sign   // only the number, as big as it goes
 };
 
 UENUM()
@@ -85,14 +120,37 @@ struct HYPERMONITORS_API FHypermonitorsReading
     UPROPERTY()
     TSubclassOf<AFGBuildable> Target;
 
+    /** Which number Value and Max are; the kind's main one stays in Base and BaseMax. */
+    UPROPERTY()
+    EHypermonitorsMetric Metric = EHypermonitorsMetric::Main;
+    UPROPERTY()
+    float Base = 0.f;
+    UPROPERTY()
+    float BaseMax = 0.f;
+    /** Drone port: the port its drone is at or flying to, as players named it, and how far it still is, in m. */
+    UPROPERTY()
+    FString Place;
+    UPROPERTY()
+    float Away = 0.f;
+
+    /** The same reading, showing its main number. */
+    FHypermonitorsReading Main() const
+    {
+        FHypermonitorsReading Out = *this;
+        Out.Metric = EHypermonitorsMetric::Main;
+        Out.Value = Base;
+        Out.Max = BaseMax;
+        return Out;
+    }
     /** Different enough to send and redraw: anything but a number changed, or a number by over 0.5% (and 0.05). */
     bool DiffersFrom(const FHypermonitorsReading &Other) const;
     /** Nothing moves: an idle or paused machine, an empty or standing belt or pipe. */
     bool IsStopped() const
     {
-        return Status == EHypermonitorsStatus::Idle || Status == EHypermonitorsStatus::Paused ||
-               ((Kind == EHypermonitorsKind::Belt || Kind == EHypermonitorsKind::Pipe) && Value <= 0.f);
+        return Status == EHypermonitorsStatus::Idle || Status == EHypermonitorsStatus::Paused || Status == EHypermonitorsStatus::Blocked ||
+               ((Kind == EHypermonitorsKind::Belt || Kind == EHypermonitorsKind::Pipe) && Base <= 0.f);
     }
+    bool IsOut() const { return Status == EHypermonitorsStatus::NoPower || Status == EHypermonitorsStatus::NoFuel; }
     /** 0..1, or -1 without a Max. */
     float Share() const { return Max > 0.f ? FMath::Clamp(Value / Max, 0.f, 1.f) : -1.f; }
     /** Item is a liquid or gas, so amounts of it are m³. */
@@ -115,6 +173,11 @@ struct HYPERMONITORS_API FHypermonitorsSensorSettings
     float AlarmBelow = -1.f;
     UPROPERTY(SaveGame)
     float AlarmAbove = -1.f;
+    /** Falls back to the main number on a kind that has no such one. */
+    UPROPERTY(SaveGame)
+    EHypermonitorsMetric Metric = EHypermonitorsMetric::Main;
+    UPROPERTY(SaveGame)
+    EHypermonitorsFace Face = EHypermonitorsFace::Reading;
     /** Trims, cuts to MaxName/MaxNetwork, drops control characters and makes the numbers finite. */
     void Clean();
     static constexpr int32 MaxName = 40;
@@ -168,6 +231,11 @@ struct HYPERMONITORS_API FHypermonitorsRow
     FString Network;
     UPROPERTY()
     FHypermonitorsReading Reading;
+    UPROPERTY()
+    EHypermonitorsFace Face = EHypermonitorsFace::Reading;
+    /** Only on screens, for a graph. */
+    UPROPERTY()
+    TArray<float> History;
 };
 
 UCLASS()
@@ -177,6 +245,8 @@ class HYPERMONITORS_API UHypermonitorsSensorClipboard : public UFGFactoryClipboa
   public:
     UPROPERTY()
     FHypermonitorsSensorSettings Settings; // the name is not pasted
+    UPROPERTY()
+    EHypermonitorsKind Kind = EHypermonitorsKind::None; // what it was attached to
 };
 
 UCLASS()
@@ -201,6 +271,8 @@ HYPERMONITORS_API FText Name(const FString &Name, const FHypermonitorsReading &R
 HYPERMONITORS_API FText Value(const FHypermonitorsReading &Reading);
 /** Number and unit only, for alarm boxes, totals and the graph. */
 HYPERMONITORS_API FText Amount(const FHypermonitorsReading &Reading, float Value);
+/** What the number is: "Fuel use", "Efficiency". */
+HYPERMONITORS_API FText Metric(const FHypermonitorsReading &Reading);
 HYPERMONITORS_API FText Unit(const FHypermonitorsReading &Reading);
 /** The second line: item, status, MW, fill, time to empty... whichever apply, joined with " · ". */
 HYPERMONITORS_API FText Detail(const FHypermonitorsReading &Reading);
