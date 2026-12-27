@@ -592,6 +592,8 @@ def icon(name, make, direction):
     media = ROOT / "docs/media"
     for size, path in ((1024, media / ("render-%s.png" % name.lower())), (512, ROOT / ("assets/icons/T_Hypermonitors%s_512.png" % name)),
                        (256, ROOT / ("assets/icons/T_Hypermonitors%s_256.png" % name))):
+        if size == 1024 and name in ("ScreenHuge", "ScreenGiant", "ScreenStrip"):
+            continue  # no page or line-up shows these large
         path.parent.mkdir(parents=True, exist_ok=True)
         shot(path, ours, direction, size)
 
