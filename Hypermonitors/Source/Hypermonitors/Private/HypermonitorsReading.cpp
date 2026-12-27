@@ -135,6 +135,29 @@ bool FHypermonitorsReading::DiffersFrom(const FHypermonitorsReading &Other) cons
            Moved(Value, Other.Value) || Moved(Max, Other.Max) || Moved(Extra, Other.Extra) || FMath::Abs(Coupons - Other.Coupons) > 0.005f * FMath::Max(1.f, Coupons);
 }
 
+bool FHypermonitorsRow::DiffersFrom(const FHypermonitorsRow &Other) const
+{
+    return Id != Other.Id || !Name.Equals(Other.Name) || !Network.Equals(Other.Network) || Face != Other.Face || History != Other.History || Reading.DiffersFrom(Other.Reading);
+}
+
+bool FHypermonitorsRow::Differ(const TArray<FHypermonitorsRow> &A, const TArray<FHypermonitorsRow> &B)
+{
+    bool bDiffer = A.Num() != B.Num();
+    for (int32 Index = 0; !bDiffer && Index < A.Num(); ++Index)
+        bDiffer = A[Index].DiffersFrom(B[Index]);
+    return bDiffer;
+}
+
+bool FHypermonitorsScan::DiffersFrom(const FHypermonitorsScan &Other) const
+{
+    bool bDiffers = Building != Other.Building || bScreen != Other.bScreen || bMeasuring != Other.bMeasuring || bPinned != Other.bPinned || bFull != Other.bFull || More.Num() != Other.More.Num() ||
+                    Row.DiffersFrom(Other.Row) || !Screen.Title.Equals(Other.Screen.Title) || !Screen.Network.Equals(Other.Screen.Network) || Screen.bAllNetworks != Other.Screen.bAllNetworks ||
+                    FHypermonitorsRow::Differ(Listed, Other.Listed);
+    for (int32 Index = 0; !bDiffers && Index < More.Num(); ++Index)
+        bDiffers = More[Index].DiffersFrom(Other.More[Index]);
+    return bDiffers;
+}
+
 bool FHypermonitorsReading::IsFluid() const
 {
     const EResourceForm Form = Item ? UFGItemDescriptor::GetForm(Item) : EResourceForm::RF_INVALID;
@@ -483,12 +506,21 @@ TArray<EHypermonitorsMetric> AHypermonitorsSensor::MetricsOf(const FHypermonitor
     }
 }
 
-void AHypermonitorsSensor::Choose(FHypermonitorsReading &Now) const
+TArray<FHypermonitorsReading> AHypermonitorsSensor::Others() const
+{
+    TArray<FHypermonitorsReading> Out;
+    for (const EHypermonitorsMetric Each : MetricsOf(Reading))
+        if (Each != Reading.Metric)
+            Choose(Out.Add_GetRef(Reading.Main()), Each);
+    return Out;
+}
+
+void AHypermonitorsSensor::Choose(FHypermonitorsReading &Now, EHypermonitorsMetric Metric) const
 {
     using enum EHypermonitorsMetric;
     Now.Base = Now.Value;
     Now.BaseMax = Now.Max;
-    Now.Metric = MetricsOf(Now).Contains(Settings.Metric) ? Settings.Metric : Main;
+    Now.Metric = MetricsOf(Now).Contains(Metric) ? Metric : Main;
     if (Now.Metric == Main)
         return;
     const auto *Burner = Cast<AFGBuildableGeneratorFuel>(Target);
@@ -688,7 +720,7 @@ FHypermonitorsReading AHypermonitorsSensor::Measure(float Seconds)
     default:
         break;
     }
-    Choose(Now);
+    Choose(Now, Settings.Metric);
     // Whatever another mod's building answers, only finite numbers go out.
     for (float *Number : {&Now.Value, &Now.Max, &Now.Extra, &Now.Coupons, &Now.Base, &Now.BaseMax})
         if (!FMath::IsFinite(*Number))

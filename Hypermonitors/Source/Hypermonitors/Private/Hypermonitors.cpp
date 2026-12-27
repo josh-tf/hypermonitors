@@ -11,6 +11,7 @@
 #include "FGResearchTree.h"
 #include "FGSchematicManager.h"
 #include "HypermonitorsBuildings.h"
+#include "HypermonitorsHandheld.h"
 #include "HypermonitorsSubsystem.h"
 #include "HypermonitorsTypes.h"
 #include "Internationalization/StringTableRegistry.h"
@@ -82,7 +83,7 @@ void SetUp()
          NSLOCTEXT("Hypermonitors", "ResearchFlowInfo", "Unlocks the Inline Monitor and the Sensor, which read belts, pipes, machines, storage and power."),
          Items({{TEXT("IronPlateReinforced"), 10}, {TEXT("Cable"), 50}, {TEXT("Wire"), 100}}), TEXT("Monitor")},
         {NSLOCTEXT("Hypermonitors", "ResearchScreens", "Monitor Screens"),
-         NSLOCTEXT("Hypermonitors", "ResearchScreensInfo", "Unlocks five sizes of screen that list your monitors and sensors."),
+         NSLOCTEXT("Hypermonitors", "ResearchScreensInfo", "Unlocks five sizes of screen that list your monitors and sensors, and the Handheld Monitor."),
          Items({{TEXT("IronPlateReinforced"), 20}, {TEXT("CopperSheet"), 50}, {TEXT("Cable"), 100}}), TEXT("Screen")},
     };
     static_assert(UE_ARRAY_COUNT(Research) == UE_ARRAY_COUNT(Researches));
@@ -135,6 +136,12 @@ void SetUp()
         if (UHypermonitorsUnlock *Unlock = Unlocks[Part.Research])
             Unlock->Add(Part.Recipe);
     }
+
+    AHypermonitorsHandheld::SetUp();
+    GetMutableDefault<UHypermonitorsHandheldDescriptor>()->Setup(Icon(TEXT("Handheld"), 256), Icon(TEXT("Handheld"), 512));
+    GetMutableDefault<UHypermonitorsHandheldRecipe>()->Setup(UHypermonitorsHandheldDescriptor::StaticClass(), Items({{TEXT("IronPlateReinforced"), 4}, {TEXT("CopperSheet"), 5}, {TEXT("Cable"), 10}}));
+    if (Unlocks[1])
+        Unlocks[1]->Add(UHypermonitorsHandheldRecipe::StaticClass());
 }
 
 // The shared Hyper build menu tab. The mods before ours each define one and take the first of these that is loaded, so every
@@ -258,9 +265,13 @@ UHypermonitorsGameInstanceModule::UHypermonitorsGameInstanceModule()
 
 void UHypermonitorsGameInstanceModule::DispatchLifecycleEvent(ELifecyclePhase Phase)
 {
-    Super::DispatchLifecycleEvent(Phase);
-    if (Phase == ELifecyclePhase::INITIALIZATION)
+    if (Phase == ELifecyclePhase::CONSTRUCTION)
+    {
+        // Costs go on in this first phase, before ContentLib's recipe and schematic patches (its Blueprint module applies them in
+        // this same phase, and SML runs C++ modules first). Any later and ours would overwrite them.
         HypermonitorsSetup::SetUp();
+    }
+    Super::DispatchLifecycleEvent(Phase);
     if (Phase != ELifecyclePhase::POST_INITIALIZATION)
         return;
     // Every mod's tab class exists by now, so HyperTab() picks the same one in all of them.

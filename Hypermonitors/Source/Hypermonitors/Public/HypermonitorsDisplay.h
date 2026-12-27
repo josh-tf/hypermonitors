@@ -19,6 +19,9 @@ class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
     void ShowSensor(const FString &Name, const FHypermonitorsReading &Reading, EHypermonitorsFace Style, const TArray<float> &History, const FHypermonitorsSensorSettings &Alarms);
     void ShowScreen(const FHypermonitorsScreenSettings &Settings, const TArray<FHypermonitorsRow> &Rows, int32 RowsPerColumn, int32 Columns,
                     const TArray<FHypermonitorsTile> &Tiles, const FIntPoint &Grid, int32 LeftOut);
+    /** The Handheld Monitor's: few and big, as it is small. Pinned: how many of the player's own. Scan goes before the rest. */
+    void ShowHandheld(const FHypermonitorsScreenSettings &Settings, const TArray<FHypermonitorsRow> &Rows, const TArray<FHypermonitorsTile> &Tiles, const FIntPoint &Grid, int32 Pinned, int32 LeftOut,
+                      const FHypermonitorsScan &Scan);
 
   protected:
     virtual void DrawWidgetToRenderTarget(float DeltaTime) override;
@@ -31,10 +34,13 @@ class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
     /** The face is made anew when it is next drawn. */
     void Redraw();
     TSharedRef<SWidget> ScreenFace();
+    TSharedRef<SWidget> HandheldFace();
+    /** One building's reading, as big as it goes, and its other numbers. */
+    TSharedRef<SWidget> ScanFace();
 
     float Range = 4000.f;
     int32 IconRedraws = 0;
-    bool bNear = false, bDirty = false, bScreen = false;
+    bool bNear = false, bDirty = false, bScreen = false, bHandheld = false;
     int32 Page = 0, Pages = 1; // worked out when it is drawn
     double PageAt = 0.;
     /** A sensor's own, and its alarms. */
@@ -43,8 +49,9 @@ class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
     FHypermonitorsScreenSettings Settings;
     TArray<FHypermonitorsRow> Rows;
     /** How many fit at the normal size. */
-    int32 RowsPerColumn = 9, Columns = 1, LeftOut = 0;
+    int32 RowsPerColumn = 9, Columns = 1, LeftOut = 0, Pinned = 0;
     TArray<FHypermonitorsTile> Tiles;
+    FHypermonitorsScan Scan;
     FIntPoint Grid = FIntPoint(1, 1);
     FTimerHandle Timer;
     /** Stays the same widget while its content changes, or the engine would draw it off screen too. */

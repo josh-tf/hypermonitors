@@ -95,6 +95,16 @@ msgctxt "Hypermonitors,HyperTabTip"
 msgid "Off: monitors, sensors and screens sit in the Logistics tab, just after the game's own belt monitor.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
 msgstr "关闭：监控器、传感器和监控屏位于“物流”标签页，排在游戏自带的传送带吞吐量监控器之后。\n\n开启：它们会移至单独的Hyper标签页；如已安装其他Hyper系列模组，则共用该标签页。"
 
+#: HypermonitorsHandheld.cpp
+msgctxt "Hypermonitors,ItemHandheld"
+msgid "Handheld Monitor"
+msgstr "手持监控器"
+
+#: HypermonitorsHandheld.cpp
+msgctxt "Hypermonitors,ItemHandheldDescription"
+msgid "Scans what you point it at, and shows your sensors wherever you are. Pin what you want to see, and lay it out as you like."
+msgstr "扫描你指向的目标，并且无论身在何处都能显示你的传感器。固定你想看的内容，随心排列。"
+
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,MetricChange"
 msgid "Gain or loss"
@@ -207,8 +217,8 @@ msgstr "监控屏"
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchScreensInfo"
-msgid "Unlocks five sizes of screen that list your monitors and sensors."
-msgstr "解锁五种尺寸的监控屏，可列出你的监控器和传感器。"
+msgid "Unlocks five sizes of screen that list your monitors and sensors, and the Handheld Monitor."
+msgstr "解锁五种尺寸的监控屏，可列出你的监控器和传感器，并解锁手持监控器。"
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchTree"
@@ -520,6 +530,11 @@ msgctxt "Hypermonitors,UiAllNetworks"
 msgid "All networks"
 msgstr "所有网络"
 
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiAllSensors"
+msgid "All sensors"
+msgstr "所有传感器"
+
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiArrange"
 msgid "Arrange for me"
@@ -560,6 +575,11 @@ msgctxt "Hypermonitors,UiClear"
 msgid "Clear"
 msgstr "清空"
 
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiDashboard"
+msgid "Dashboard"
+msgstr "仪表板"
+
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiDown"
 msgid "Down"
@@ -579,6 +599,11 @@ msgstr "还没有传感器。在传送带、管道或机器上建造传感器后
 msgctxt "Hypermonitors,UiEmptyBoard"
 msgid "Nothing on this board yet. Use this screen to lay it out."
 msgstr "此看板上还没有内容。使用此监控屏即可进行布置。"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyDashboard"
+msgid "Nothing on your board yet. Scan something and pin it, or open the panel to lay it out."
+msgstr "你的面板上还没有内容。扫描并固定目标，或打开窗口进行布置。"
 
 #: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiEmptyMain"
@@ -604,6 +629,16 @@ msgstr "读数"
 msgctxt "Hypermonitors,UiFaceSign"
 msgid "Big number"
 msgstr "大号数字"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiHandheldFooter"
+msgid "{0} or Esc closes. Pinned sensors show on the device in your hand, up to {1}."
+msgstr "按 {0} 或 Esc 关闭。固定的传感器会显示在你手中的设备上，最多 {1} 个。"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiHandheldKeys"
+msgid "{0}: scan   {1}: pin   {2}: dashboard"
+msgstr "{0}：扫描   {1}：固定   {2}：仪表板"
 
 #: HypermonitorsFaces.cpp
 msgctxt "Hypermonitors,UiHeading"
@@ -664,6 +699,11 @@ msgstr "与其监控器相同"
 msgctxt "Hypermonitors,UiLowest"
 msgid "Lowest: {0}"
 msgstr "最低：{0}"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiMeasuring"
+msgid "Measuring..."
+msgstr "正在测量..."
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiMetric"
@@ -751,6 +791,26 @@ msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors)
 msgstr "监控屏仅显示选中的{0}个传感器。"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPin"
+msgid "Pin to the device"
+msgstr "固定到设备"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiPinFull"
+msgid "No room to pin"
+msgstr "没有空位"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiPinned"
+msgid "Pinned"
+msgstr "已固定"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPinnedCount"
+msgid "Pinned ({0})"
+msgstr "已固定（{0}）"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiRemove"
 msgid "Remove"
 msgstr "移除"
@@ -759,6 +819,16 @@ msgstr "移除"
 msgctxt "Hypermonitors,UiSave"
 msgid "Save"
 msgstr "保存"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiScan"
+msgid "Scan: {0}"
+msgstr "扫描：{0}"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiScanNothing"
+msgid "Nothing to read here."
+msgstr "这里没有可测量的内容。"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiSearch"
@@ -830,6 +900,11 @@ msgctxt "Hypermonitors,UiTitle"
 msgid "TITLE"
 msgstr "标题"
 
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiToGraphs"
+msgid "Sensors and graphs"
+msgstr "传感器和图表"
+
 #: HypermonitorsStyle.h
 msgctxt "Hypermonitors,UiTooHigh"
 msgid "TOO HIGH"
@@ -854,6 +929,11 @@ msgstr "总计：{0}"
 msgctxt "Hypermonitors,UiUndo"
 msgid "Undo"
 msgstr "撤销"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiUnpin"
+msgid "Unpin"
+msgstr "取消固定"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiUp"

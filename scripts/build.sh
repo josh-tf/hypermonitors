@@ -24,7 +24,8 @@ mkdir -p "$dest/Content"
 for asset in Research_Hypermonitors{Flow,Screens} ResearchTree_Hypermonitors Models/MI_HypermonitorsLight{Good,Warn,Bad,Off} \
     Models/SM_Hypermonitors{PanelBelt,PanelPipe,PanelWall,PanelStand,Sensor,Screen,ScreenLarge,ScreenLegs,ScreenLargeLegs} \
     Models/SM_HypermonitorsScreen{Huge,Giant,Strip}{,Legs} \
-    Icons/T_Hypermonitors{Monitor,Sensor,Screen{,Large,Huge,Giant,Strip}}_{256,512} Icons/T_HyperCategory_128; do
+    Models/{MI_HypermonitorsHandheld{Body,Good,Warn,Bad,Off,Screen}{,1P},SM_HypermonitorsHandheld{,Item}} \
+    Icons/T_Hypermonitors{Handheld,Monitor,Sensor,Screen{,Large,Huge,Giant,Strip}}_{256,512} Icons/T_HyperCategory_128; do
     [[ -f "$dest/Content/$asset.uasset" ]] || { echo "Missing generated asset: $asset" >&2; exit 1; }
 done
 # After the content, which starts from an empty folder.

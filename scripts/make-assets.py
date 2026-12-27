@@ -101,6 +101,58 @@ lights = {name: light(name, colour) for name, colour in built["lights"].items()}
 # Off until the building says otherwise.
 slots = {"factory": vanilla("-Shared/Material/MI_Factory_Base_01"), "light": lights["Off"]}
 
+# The Handheld Monitor's (scripts/make-handheld.py), as children of the Object Scanner's. Each has a "1P" twin for the player who
+# holds it: the game bends what is in the hand for the field of view, in the material.
+scanner = {"": vanilla("Equipment/ObjectScanner/Material/MI_ObjectScanner_01"), "1P": vanilla("Equipment/ObjectScanner/Material/MI_ObjectScanner_01_1p")}
+
+
+def handheld(name, textures, glow=None):
+    for view, parent in scanner.items():
+        material = tools.create_asset("MI_HypermonitorsHandheld" + name + view, "/Hypermonitors/Models", unreal.MaterialInstanceConstant,
+                                      unreal.MaterialInstanceConstantFactoryNew())
+        L.set_material_instance_parent(material, parent)
+        for parameter, texture in textures.items():
+            L.set_material_instance_texture_parameter_value(material, parameter, texture)
+            if L.get_material_instance_texture_parameter_value(material, parameter) != texture:
+                raise RuntimeError("The handheld's %s did not take its %s" % (name, parameter))
+        if glow:
+            L.set_material_instance_vector_parameter_value(material, "Emissive Color", glow)
+        L.update_material_instance(material)
+        save(material)
+
+
+skin = {}
+for parameter, kind, compression in (("Albedo", "BC", None), ("ReflectionMap", "Refl", unreal.TextureCompressionSettings.TC_MASKS),
+                                     ("AOMasks", "AOMasks", unreal.TextureCompressionSettings.TC_MASKS),
+                                     ("Normal", "N", unreal.TextureCompressionSettings.TC_NORMALMAP)):
+    skin[parameter] = import_file("handheld/T_HypermonitorsHandheld_%s.png" % kind, "Models")
+    if compression:
+        skin[parameter].set_editor_property("srgb", False)
+        skin[parameter].set_editor_property("compression_settings", compression)
+    save(skin[parameter])
+handheld("Body", skin)
+for name, material in lights.items():
+    handheld(name, {parameter: L.get_material_instance_texture_parameter_value(material, parameter) for parameter in skin},
+             L.get_material_instance_vector_parameter_value(material, "Emissive Color"))
+for view in scanner:  # the live display: what the widget draws, unlit; in the hand bent as the Object Scanner's screen is
+    material = tools.create_asset("MI_HypermonitorsHandheldScreen" + view, "/Hypermonitors/Models", unreal.Material, unreal.MaterialFactoryNew())
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    picture = L.create_material_expression(material, unreal.MaterialExpressionTextureSampleParameter2D, -400, 0)
+    picture.set_editor_property("parameter_name", "SlateUI")  # the name UWidgetComponent sets
+    picture.set_editor_property("texture", unreal.EditorAssetLibrary.load_asset("/Engine/EngineResources/Black"))
+    wired = L.connect_material_property(picture, "RGB", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    if view:
+        nothing = L.create_material_expression(material, unreal.MaterialExpressionGetMaterialAttributes, -1000, 400)
+        bend = L.create_material_expression(material, unreal.MaterialExpressionMaterialFunctionCall, -700, 400)
+        bend.set_editor_property("material_function", vanilla("PostProcess/MF_ApplyPaniniProjection"))
+        wired = wired and L.connect_material_expressions(nothing, "", bend, "") and L.connect_material_property(bend, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    if not wired:
+        raise RuntimeError("The handheld's screen material could not be wired")
+    L.recompile_material(material)
+    save(material)
+handheld_slots = {"factory": unreal.EditorAssetLibrary.load_asset("/Hypermonitors/Models/MI_HypermonitorsHandheldBody"),
+                  "light": unreal.EditorAssetLibrary.load_asset("/Hypermonitors/Models/MI_HypermonitorsHandheldOff")}
+
 options = unreal.FbxImportUI()
 options.import_mesh = True
 options.import_as_skeletal = options.import_materials = options.import_textures = False
@@ -121,7 +173,7 @@ for triangles, screen in ((1.0, 1.0), (0.5, 0.2), (0.2, 0.07)):
 reduction.set_editor_property("reduction_settings", levels)
 
 
-def model(name, bounds, boxes):
+def model(name, bounds, boxes, slots=slots):
     """bounds and boxes are what make-models.py built, in the building's axes (docs/design.md)."""
     mesh = import_file("SM_Hypermonitors%s.obj" % name, "Models", options)
     found = [str(slot.material_slot_name) for slot in mesh.static_materials]
@@ -156,6 +208,11 @@ for name, about in built["models"].items():
     model(name, about["bounds"], about["boxes"])
 
 
+# As make-handheld.py built it, in Unreal's axes. No collision: it is held, or lies on a conveyor.
+model("Handheld", ((-9.6, -3.6, -11.7), (9.6, 2.9, 22.1)), [], handheld_slots)
+model("HandheldItem", ((-9.6, -19.1, 0), (9.6, 14.7, 6.5)), [], handheld_slots)
+
+
 def ui_icon(name):
     icon = import_file("icons/T_%s.png" % name, "Icons")
     icon.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
@@ -167,7 +224,7 @@ def ui_icon(name):
 
 
 ui_icon("HyperCategory_128")  # the shared Hyper build menu tab: Hyperspawner's file, keep the mods' copies alike
-for name in ("Monitor", "Sensor", "Screen", "ScreenLarge", "ScreenHuge", "ScreenGiant", "ScreenStrip"):
+for name in ("Monitor", "Sensor", "Screen", "ScreenLarge", "ScreenHuge", "ScreenGiant", "ScreenStrip", "Handheld"):
     for size in (256, 512):
         ui_icon("Hypermonitors%s_%d" % (name, size))
 

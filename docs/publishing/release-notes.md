@@ -1,27 +1,27 @@
-# Hypermonitors 0.3.0
+# Hypermonitors 0.4.0
 
-Bigger screens, and a board you lay out yourself. Beta: keep a backup of your saves.
+A Handheld Monitor: your whole factory in your hand. Beta: keep a backup of your saves.
 
-![A Huge Monitor Screen with headings, big tiles and small ones](https://raw.githubusercontent.com/josh-tf/hypermonitors/v0.3.0/docs/media/render-screenhuge.png)
+![The Handheld Monitor scanning a container, showing a dashboard, and with a sensor in alarm and its light red](https://raw.githubusercontent.com/josh-tf/hypermonitors/v0.4.0/docs/media/lineup-handheld.png)
 
 ## New
 
-- **Three new screens:** Huge (16 x 8 m), Giant (32 x 16 m) and Strip (8 x 1 m, over a door or along a belt). If you have already researched Monitor Screens, you have them.
-- **Board layout, on every screen:** click a sensor to add it, drag to move it, drag its corner to resize it. Add headings, network lists and totals, and pick each tile's look. **Arrange for me** does it all for you.
-- **Order:** sort a screen by name, type, highest, lowest, fullest or emptiest.
+- **Handheld Monitor:** read your factory from anywhere on the map. Make it at the Equipment Workshop from 4 Reinforced Iron Plate, 5 Copper Sheet and 10 Cable. If you have already researched Monitor Screens, you have it.
+- **Point and scan:** primary fire reads the machine, belt, pipe, container, generator, power pole, sensor or screen you point at, up to 100 m away. No sensor needed.
+- **Pin it:** Reload (R) puts what you scanned on your dashboard, or takes it off.
+- **Your dashboard, your layout:** secondary fire opens the panel. Pick the sensors and their order, and show them as a list, two columns, tiles or a board you lay out yourself. The last 10 minutes of every sensor are in there too.
+- **Alarms come with you:** a sensor in alarm goes to the top and turns the handheld's light red.
 
-## Better
+Your dashboard is saved with you, not the device, so losing it loses nothing.
 
-- Pages are evenly filled: 40 monitors are now two pages of 20, not 24 and 16. Rows shrink a little if that saves a page.
-- A screen with more than 96 monitors says how many it leaves out.
-- A screen of all networks shows each monitor's network.
+## Fixed
 
-Screens you have already built keep their settings.
+- **Recipe and research changes from other mods:** Hypermonitors set its own costs after ContentLib had applied its patches, so yours were overwritten. They now stay.
 
 The new text is in English and 12 more languages. The translations are AI-made, so some lines may sound wrong. Fixes are welcome: see [Help translate](https://github.com/josh-tf/hypermonitors#help-translate).
 
 ## Install
 
-Download the zip for your platform (`Hypermonitors-0.3.0-Windows.zip`, `-WindowsServer.zip` or `-LinuxServer.zip`) and extract it into `FactoryGame/Mods/Hypermonitors`. `Hypermonitors-0.3.0.zip` holds all three, for mod managers. It isn't on ficsit.app yet.
+Download the zip for your platform (`Hypermonitors-0.4.0-Windows.zip`, `-WindowsServer.zip` or `-LinuxServer.zip`) and extract it into `FactoryGame/Mods/Hypermonitors`. `Hypermonitors-0.4.0.zip` holds all three, for mod managers. It isn't on ficsit.app yet.
 
 Built for Satisfactory 1.2.6 with SML 3.12.1. Use the same mod version on the server and every client.

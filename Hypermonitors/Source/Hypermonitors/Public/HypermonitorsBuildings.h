@@ -35,6 +35,10 @@ class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonito
 
     /** The numbers it can read there, the main one first. */
     static TArray<EHypermonitorsMetric> MetricsOf(const FHypermonitorsReading &Reading);
+    /** The reading once for each number it doesn't show. */
+    TArray<FHypermonitorsReading> Others() const;
+    /** What moves on a belt takes a few seconds to count. */
+    bool IsCounting() const { return Age < 4.f && (Reading.Kind == EHypermonitorsKind::Belt || Reading.Kind == EHypermonitorsKind::Sink); }
 
     /** Its settings with copied ones pasted on: its own name, and no alarm that was in another unit. */
     FHypermonitorsSensorSettings Pasting(const UHypermonitorsSensorClipboard &Copy) const;
@@ -87,7 +91,7 @@ class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonito
     /** Counts what the drones that dock bring and take: the game's own numbers are of the port they are paired with now. */
     void MeasurePort(FHypermonitorsReading &Now, class AFGBuildableDroneStation &Port, float Seconds);
     /** Puts the number the player chose in Value and Max. */
-    void Choose(FHypermonitorsReading &Now) const;
+    void Choose(FHypermonitorsReading &Now, EHypermonitorsMetric Metric) const;
     /** The share of the last minute or so that a machine spent producing. */
     float DutyOf(const class AFGBuildableFactory &Machine, float Seconds);
     /** Net change a minute of what a storage holds, over the last 15 s. */
@@ -147,6 +151,19 @@ class HYPERMONITORS_API AHypermonitorsMonitor : public AHypermonitorsSensor
     virtual bool HasPanel() const override { return true; }
 };
 
+/** The Handheld Monitor's: reads a building without a sensor. Unseen, on the server only, and not on any network. It goes when nobody
+ *  scans it or has it pinned (AHypermonitorsSubsystem::Prune). */
+UCLASS()
+class HYPERMONITORS_API AHypermonitorsProbe : public AHypermonitorsSensor
+{
+    GENERATED_BODY()
+  public:
+    AHypermonitorsProbe();
+    /** Only a pinned one. */
+    virtual bool ShouldSave_Implementation() const override;
+    double LostAt = 0.; // when its building went; 0 while it is there
+};
+
 /** Lists sensors. */
 UCLASS()
 class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
@@ -178,6 +195,14 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     const TArray<FHypermonitorsTile> &GetTiles() const { return Tiles; }
     /** Server, each second: builds Rows from the subsystem's sensors, and replicates them if something changed. */
     void Rebuild();
+    /** What a client asks for, or a save held, made sound: the picked sensors that exist, and tiles that fit. For the Handheld Monitor too, as the next two. */
+    static TArray<TObjectPtr<AHypermonitorsSensor>> Take(const class AHypermonitorsSubsystem &Subsystem, FHypermonitorsScreenSettings &Settings, const FHypermonitorsScreenSettings &Was, const TArray<int32> &Ids,
+                                                         TArray<FHypermonitorsTile> &Tiles, const TArray<FHypermonitorsTile> &WereTiles, const FIntPoint &Grid, int32 Most);
+    /** Drops tiles of sensors that are gone, and gives the others this session's ids. True if something changed. */
+    static bool Renew(TArray<FHypermonitorsTile> &Tiles);
+    /** The rows to show, in order. Old: those shown now. */
+    static TArray<FHypermonitorsRow> List(const class AHypermonitorsSubsystem &Subsystem, const FHypermonitorsScreenSettings &Settings, const TArray<TObjectPtr<AHypermonitorsSensor>> &Picked,
+                                          const TArray<FHypermonitorsTile> &Tiles, const TArray<FHypermonitorsRow> &Old, double &SortedAt, int32 Most, int32 &OutLeftOut);
     /** Names of the legs' and frame's components, for the hologram. */
     static const FName FrameName;
     static const FName LegsName;
@@ -197,7 +222,7 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     friend struct FHypermonitorsSelfTest;
     /** For the other sizes' constructors. */
     void Shape(const TCHAR *Model, const FVector2D &InSize, int32 InRowsPerColumn, int32 InColumns, const FIntPoint &InGrid);
-    void SortShown(TArray<const AHypermonitorsSensor *> &Shown);
+    static void SortShown(TArray<const AHypermonitorsSensor *> &Shown, const FHypermonitorsScreenSettings &Settings, const TArray<FHypermonitorsRow> &Old, double Now, double &SortedAt);
     void Refresh();
     UFUNCTION()
     void OnRep_Shown() { Refresh(); }

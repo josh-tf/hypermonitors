@@ -8,6 +8,8 @@ struct FHypermonitorsFaces
     /** An Inline Monitor's, 560 x 280 at a scale of 1. Below and Above are the alarms, for a graph. */
     TSharedRef<SWidget> Sensor(const FHypermonitorsRow &Row, double Scale = 1., float Below = -1.f, float Above = -1.f);
     TSharedRef<SWidget> RowLine(const FHypermonitorsRow &Row, bool bShaded, double Scale, bool bNetwork = false);
+    /** The Handheld Monitor's, 90 high: name and number over the bar. */
+    TSharedRef<SWidget> HandheldRow(const FHypermonitorsRow &Row, bool bShaded);
     TSharedRef<SWidget> Total(const FHypermonitorsRow &Row, double Scale = 1.);
     /** Make gets the number of what goes there, and its place in the column. */
     static TSharedRef<SWidget> Table(const HypermonitorsUi::FPage &Fit, int32 Page, TFunctionRef<TSharedRef<SWidget>(int32, int32)> Make);
@@ -18,6 +20,8 @@ struct FHypermonitorsFaces
     /** A strip has no room for one. */
     static bool HasTitle(const FVector2D &Face) { return Face.Y > 250.; }
     static constexpr float TitleHeight = 64.f;
+    /** What the title and keys leave of the Handheld Monitor's, 900 x 600. */
+    static inline const FVector2D HandheldArea = FVector2D(900., 496.);
     /** What the title leaves of a face, in pixels. */
     static FVector2D BoardArea(const FVector2D &Face);
 

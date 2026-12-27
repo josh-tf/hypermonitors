@@ -12,6 +12,7 @@ Shows what belts, pipes, machines and the power grid are doing: on the spot, and
 | `AHypermonitorsHugeScreen` | Huge Monitor Screen | 16 x 8 m, up to 4 columns of 24 rows, so all 96 on one page. |
 | `AHypermonitorsGiantScreen` | Giant Monitor Screen | 32 x 16 m, the Huge one's face twice as big. |
 | `AHypermonitorsStripScreen` | Strip Monitor Screen | 8 x 1 m, no title or totals. |
+| `AHypermonitorsHandheld` | Handheld Monitor | Equipment, not a building: a 15 x 10 cm screen in the hand. |
 
 Monitors and sensors are one thing in code: both read, both can be named, both can join a network, both appear on screens.
 
@@ -70,8 +71,25 @@ the server on whatever a client sends. Tiles keep a reference to their sensor, f
 Pasted onto a screen with a smaller grid, tiles that don't fit are left out. Changing the layout keeps the board for later.
 `HypermonitorsFaces` draws tiles for the screen and for its editor (`HypermonitorsBoardEditor.h`), so both look the same.
 
-## Next: a handheld monitor
-An idea from players: held like the Object Scanner, it shows your pinned sensors at a glance and opens into a full screen.
+## Handheld Monitor
+Asked for by players. `AHypermonitorsHandheld` is equipment held as the game's Object Scanner is: `SetUp` copies its poses and
+montages to our class defaults, so no animation of ours, and `PostInitProperties` from there to each handheld: the engine doesn't
+copy changed defaults to actors of a C++ class. Made at the Equipment Workshop, unlocked with Monitor Screens.
+- **Primary fire scans** what it points at, within 100 m, for 12 s (`Scan`, `Look`). A building with a sensor shows that one's reading, a
+  screen shows its rows. Any other building we can read gets a **probe** (`AHypermonitorsProbe`): a sensor nobody sees, on the server only
+  and on no network, so a scan reads exactly as a sensor would. A belt takes 4 s to count.
+- **Reload pins** what is scanned, or else what it points at. The key is the game's own, free while this is in hand and already rebindable.
+  A pinned probe is saved with the game. `Prune` takes away those nobody scans or pinned, and those whose building is gone for 2 minutes.
+- **Secondary fire** opens `UHypermonitorsDashboardWindow`, the screens' window on the player's dashboard: pins, network, order, layout and
+  Board (4 x 4). `AHypermonitorsScreen::Take`, `Renew` and `List` do the work for both. At most 24 rows. From it,
+  `UHypermonitorsHandheldWindow`: every sensor, near or far, and its last 10 minutes.
+- **The dashboard is the player's**, not the item's: `FHypermonitorsPins` in the subsystem's save, by player state. A lost device costs
+  nothing.
+- **Seen by its holder**, everything in the hand is bent for the field of view by the material (panini), so each material has a `1P`
+  twin and `Refresh` picks one by camera. The display's own is `MI_HypermonitorsHandheldScreen(1P)`.
+- **Model and textures:** `scripts/make-handheld.sh`, to the detail of the game's hand tools (3,300 to 28,000 triangles and a 2048 px
+  set each; ours is 17,400): real screws, vents and bevels, and wear, dirt and stickers baked by Cycles. All our own; the game's
+  tools were only looked at.
 
 ## Rules
 - The server measures; clients draw. `FHypermonitorsReading` holds numbers, classes and enums only, never text: a

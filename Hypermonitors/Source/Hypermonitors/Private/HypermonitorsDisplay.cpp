@@ -1,10 +1,12 @@
 // The live faces of monitors and screens. Each is a texture that is redrawn only when its numbers change, is on screen and has the
 // player near and in front of it.
 #include "HypermonitorsDisplay.h"
+#include "Buildables/FGBuildable.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "FGInputLibrary.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Actor.h"
@@ -12,12 +14,13 @@
 #include "HypermonitorsFaces.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "TimerManager.h"
+#include "Widgets/Layout/SDPIScaler.h"
 
 namespace
 {
 constexpr double DisplayPageSeconds = 8.;
 constexpr float DisplayCheckSeconds = .5f;
-constexpr int32 TotalLines = 3;
+constexpr int32 TotalLines = 3, HandheldRows = 5;
 
 float NaturalHeight(const TSharedRef<SWidget> &Widget)
 {
@@ -78,6 +81,25 @@ void UHypermonitorsDisplay::ShowScreen(const FHypermonitorsScreenSettings &InSet
     Tiles = InTiles;
     Grid = InGrid;
     LeftOut = InLeftOut;
+    Redraw();
+}
+
+void UHypermonitorsDisplay::ShowHandheld(const FHypermonitorsScreenSettings &InSettings, const TArray<FHypermonitorsRow> &InRows, const TArray<FHypermonitorsTile> &InTiles, const FIntPoint &InGrid,
+                                         int32 InPinned, int32 InLeftOut, const FHypermonitorsScan &InScan)
+{
+    bScreen = bHandheld = true;
+    Settings = InSettings;
+    Rows = InRows;
+    Tiles = InTiles;
+    Grid = InGrid;
+    Pinned = InPinned;
+    LeftOut = InLeftOut;
+    if (Scan.Building != InScan.Building) // from the first page, there and back
+    {
+        Page = 0;
+        PageAt = GetWorld()->GetTimeSeconds();
+    }
+    Scan = InScan;
     Redraw();
 }
 
@@ -155,7 +177,7 @@ void UHypermonitorsDisplay::DrawWidgetToRenderTarget(float DeltaTime)
         const TSharedPtr<FHypermonitorsFaces> Old = MoveTemp(Faces); // the old face points at its brushes until it is replaced
         Faces = MakeShared<FHypermonitorsFaces>();
         Pages = 1;
-        Content->SetContent(bScreen ? ScreenFace() : Faces->Sensor(Sensor, 1., Below, Above));
+        Content->SetContent(bHandheld ? HandheldFace() : bScreen ? ScreenFace() : Faces->Sensor(Sensor, 1., Below, Above));
     }
     Super::DrawWidgetToRenderTarget(DeltaTime);
     if (RenderTarget)
@@ -263,5 +285,103 @@ TSharedRef<SWidget> UHypermonitorsDisplay::ScreenFace()
         return !Rows.IsValidIndex(At) ? SNullWidget::NullWidget : Fit.bTiles ? Faces->Sensor(Rows[At], Fit.Scale) : Faces->RowLine(Rows[At], Slot % 2 == 1, Fit.Scale, Settings.bAllNetworks);
     })];
     Lines->AddSlot().AutoHeight()[Bottom];
+    return Surface(Lines, FSlateColor(Face), FMargin(0));
+}
+
+TSharedRef<SWidget> UHypermonitorsDisplay::ScanFace()
+{
+    using namespace HypermonitorsUi;
+    const auto Says = [](const FText &What) {
+        return SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)[Line(What, 38, TextMuted)];
+    };
+    if (Scan.bMeasuring)
+        return Says(NSLOCTEXT("Hypermonitors", "UiMeasuring", "Measuring..."));
+    if (Scan.Row.Reading.Kind == EHypermonitorsKind::None)
+        return Says(NSLOCTEXT("Hypermonitors", "UiScanNothing", "Nothing to read here."));
+    const FVector2D &Area = FHypermonitorsFaces::HandheldArea;
+    constexpr double LineHeight = 48.;
+    const double Height = Area.Y - LineHeight * Scan.More.Num() - 16., Scale = FMath::Min((Area.X - 16.) / 560., Height / 280.); // an Inline Monitor's face
+    const auto Lines = SNew(SVerticalBox) + SVerticalBox::Slot().FillHeight(1).Padding(8)[SNew(SDPIScaler).DPIScale(float(Scale))[Faces->Sensor(Scan.Row, Scale)]];
+    for (const FHypermonitorsReading &Each : Scan.More)
+        Lines->AddSlot().AutoHeight()[SNew(SBox).HeightOverride(float(LineHeight)).Padding(FMargin(26, 0))
+            [SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(HypermonitorsText::Metric(Each), 30, TextMuted)] +
+             SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Line(HypermonitorsText::Amount(Each, Each.Value), 32, FLinearColor::White, true)]]];
+    return Lines;
+}
+
+TSharedRef<SWidget> UHypermonitorsDisplay::HandheldFace()
+{
+    using namespace HypermonitorsUi;
+    const bool bScan = Scan.Building != nullptr, bOne = bScan && !Scan.bScreen, bBoard = !bScan && Settings.Layout == EHypermonitorsLayout::Board;
+    const TArray<FHypermonitorsRow> &Shown = bScan ? Scan.Listed : Rows;
+    const FHypermonitorsScreenSettings &Of = bScan ? Scan.Screen : Settings;
+    int32 Alarms = 0;
+    for (const FHypermonitorsRow &Row : Shown)
+        Alarms += Row.Reading.Alarm != EHypermonitorsAlarm::None;
+    const FVector2D &Area = FHypermonitorsFaces::HandheldArea;
+
+    // Few and big, unless the player asks for more.
+    FPage Fit{1, HandheldRows, 1., false};
+    if (!bScan && Settings.Layout == EHypermonitorsLayout::TwoColumns)
+        Fit = {2, 7, .74, false};
+    else if (!bScan && Settings.Layout == EHypermonitorsLayout::Tiles)
+        Fit = FitPage(Settings.Layout, Shown.Num(), Area - FVector2D(16., 8.), Area);
+    TSharedRef<SWidget> Body = SNullWidget::NullWidget;
+    if (bOne)
+        Body = ScanFace();
+    else if (bBoard && Tiles.Num())
+        Body = Faces->Board(Tiles, Rows, Grid, Area, Settings.bAlarmsFirst, Page, Pages);
+    else if (Shown.IsEmpty() || bBoard)
+        Body = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+            [SNew(STextBlock)
+                 .Text(bBoard ? NSLOCTEXT("Hypermonitors", "UiEmptyDashboard", "Nothing on your board yet. Scan something and pin it, or open the panel to lay it out.")
+                              : NSLOCTEXT("Hypermonitors", "UiEmptyAll", "No sensors yet. Build a sensor on a belt, pipe or machine and it shows up here."))
+                 .Font(Font(34)).ColorAndOpacity(TextMuted).Justification(ETextJustify::Center).WrapTextAt(float(Area.X) * .85f)];
+    else
+    {
+        Pages = FMath::Max(1, FMath::DivideAndRoundUp(Shown.Num(), Fit.Rows * Fit.Columns));
+        Page %= Pages;
+        Body = SNew(SBox).Padding(FMargin(8, 6, 8, 2))[FHypermonitorsFaces::Table(Fit, Page, [&](int32 At, int32 Slot) -> TSharedRef<SWidget> {
+            return !Shown.IsValidIndex(At) ? SNullWidget::NullWidget : Fit.bTiles ? Faces->Sensor(Shown[At], Fit.Scale) : Faces->HandheldRow(Shown[At], Slot % 2 == 1);
+        })];
+    }
+
+    const auto *Building = Scan.Building ? Scan.Building->GetDefaultObject<AFGBuildable>() : nullptr;
+    const FText Name = !Of.Title.IsEmpty()     ? FText::FromString(Of.Title)
+                       : bScan                 ? (Building ? Building->mDisplayName : FText::GetEmpty())
+                       : bBoard                ? NSLOCTEXT("Hypermonitors", "UiDashboard", "Dashboard")
+                       : Pinned                ? NSLOCTEXT("Hypermonitors", "UiPinned", "Pinned")
+                       : Settings.bAllNetworks ? NSLOCTEXT("Hypermonitors", "UiAllSensors", "All sensors")
+                                               : HypermonitorsText::NetworkName(Settings.Network);
+    const auto Title = SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+        [Line(bScan ? FText::Format(NSLOCTEXT("Hypermonitors", "UiScan", "Scan: {0}"), Name) : Name, 32, TextPrimary, true)];
+    const auto Tag = [&Title](const TSharedRef<SWidget> &What) { Title->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(14, 0, 0, 0)[What]; };
+    if (Alarms)
+        Tag(Surface(Line(FText::Format(NSLOCTEXT("Hypermonitors", "UiAlarms", "{0} in alarm"), Alarms), 26, FLinearColor::White, true), FSlateColor(Red), FMargin(12, 0)));
+    if (bScan && Scan.bFull)
+        Tag(Line(NSLOCTEXT("Hypermonitors", "UiPinFull", "No room to pin"), 26, Amber, true));
+    else if (bScan && Scan.bPinned)
+        Tag(Surface(Line(NSLOCTEXT("Hypermonitors", "UiPinned", "Pinned"), 26, FLinearColor::White, true), FSlateColor(ButtonOrange), FMargin(12, 0)));
+    if (!bScan && LeftOut > 0)
+        Tag(Line(FText::Format(NSLOCTEXT("Hypermonitors", "UiMoreTotals", "+{0} more"), LeftOut), 26, Amber, true));
+    if (!bOne && !bBoard && Pages > 1) // a Board's lists say it themselves
+        Tag(Line(FText::Format(NSLOCTEXT("Hypermonitors", "UiPage", "{0}/{1}"), Page + 1, Pages), 28, TextPrimary, true));
+    const auto Lines = SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(58)[Surface(Title, FSlateColor(Hex(TEXT("2B2E33"))), FMargin(18, 0))]] +
+                       SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(4)[Surface(SNullWidget::NullWidget, FSlateColor(Alarms ? Red : bScan ? Green : Orange), FMargin(0))]] +
+                       SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(float(Area.Y))[Body]];
+
+    // The keys, as the player has them. Only whoever holds it can press them.
+    APlayerController *Player = GEngine->GetFirstLocalPlayerController(GetOwner()->GetWorld());
+    if (Player && GetOwner()->GetInstigator() == Player->GetPawn())
+    {
+        const auto Key = [Player](const TCHAR *Action, const TCHAR *Usual) {
+            const FText Known = UFGInputLibrary::GetInputActionNameAsText(Player, FName(Action));
+            return Known.IsEmpty() ? FText::FromString(Usual) : Known;
+        };
+        Lines->AddSlot().FillHeight(1).VAlign(VAlign_Center).Padding(18, 0)[Line(
+            FText::Format(NSLOCTEXT("Hypermonitors", "UiHandheldKeys", "{0}: scan   {1}: pin   {2}: dashboard"), Key(TEXT("PlayerActions_PrimaryFire"), TEXT("LMB")), Key(TEXT("PlayerActions_Reload"), TEXT("R")),
+                          Key(TEXT("PlayerActions_SecondaryFire"), TEXT("RMB"))),
+            23, TextMuted)];
+    }
     return Surface(Lines, FSlateColor(Face), FMargin(0));
 }

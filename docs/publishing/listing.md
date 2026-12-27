@@ -1,13 +1,13 @@
 <!-- ficsit.app listing for Hypermonitors. Short description (max 128 characters):
-Monitors for belts, pipes, machines, drones and power, and screens that list them all, with graphs and alarms.
+Monitors for belts, pipes, machines, drones and power, with graphs and alarms. See them all on screens or on a handheld.
 GitHub repo description:
-Unofficial Satisfactory mod: monitors and sensors for belts, pipes, machines, storage, drone ports and power, and screens that list them all.
+Unofficial Satisfactory mod: monitors and sensors for belts, pipes, machines, storage, drone ports and power, with screens and a handheld that list them all.
 -->
 <img alt="Hypermonitors" src="https://raw.githubusercontent.com/josh-tf/hypermonitors/main/docs/media/banner.png" width="860">
 
 **See what every belt, pipe and machine is doing.**
 
-Put a monitor on a belt, pipe, machine, storage container, drone port or power pole and read its flow, stock or power on the spot, as numbers or a graph. Build a screen and it lists all of them in one place, with alarms for the lines that need you.
+Put a monitor on a belt, pipe, machine, storage container, drone port or power pole and read its flow, stock or power on the spot, as numbers or a graph. Build a screen and it lists all of them in one place, with alarms for the lines that need you. The Handheld Monitor brings them with you.
 
 ## Get started
 
@@ -15,7 +15,7 @@ Put a monitor on a belt, pipe, machine, storage container, drone port or power p
 2. Build an **Inline Monitor** and aim it at a belt. The build menu has it in **Logistics**, next to the game's Conveyor Throughput Monitor. It starts reading at once, with no power or cables.
 3. Research **Monitor Screens** and build a **Monitor Screen** on a wall or a floor. It lists every monitor and sensor you have, with nothing to set up.
 
-<img alt="Inline Monitor, Sensor, Monitor Screen and Large Monitor Screen" src="https://raw.githubusercontent.com/josh-tf/hypermonitors/main/docs/media/lineup.png" width="860">
+<img alt="Inline Monitor, Sensor, Handheld Monitor, Monitor Screen and Large Monitor Screen" src="https://raw.githubusercontent.com/josh-tf/hypermonitors/main/docs/media/lineup.png" width="860">
 
 | Building | What it does | Cost |
 | --- | --- | --- |
@@ -26,11 +26,12 @@ Put a monitor on a belt, pipe, machine, storage container, drone port or power p
 | Huge Monitor Screen | 16 x 8 m, up to 96 on one page | 32 Reinforced Iron Plate, 100 Copper Sheet, 100 Cable |
 | Giant Monitor Screen | 32 x 16 m, the same as the Huge one, readable from twice as far | 64 Reinforced Iron Plate, 250 Copper Sheet, 250 Cable |
 | Strip Monitor Screen | 8 x 1 m, over a door or along a belt | 3 Reinforced Iron Plate, 8 Copper Sheet, 8 Cable |
+| Handheld Monitor | carried in your hand, made at the Equipment Workshop | 4 Reinforced Iron Plate, 5 Copper Sheet, 10 Cable |
 
 | Research | What it does | Cost |
 | --- | --- | --- |
 | Flow Monitoring | unlocks the Inline Monitor and the Sensor | 10 Reinforced Iron Plate, 50 Cable, 100 Wire |
-| Monitor Screens | unlocks both screens | 20 Reinforced Iron Plate, 50 Copper Sheet, 100 Cable |
+| Monitor Screens | unlocks the five screens and the Handheld Monitor | 20 Reinforced Iron Plate, 50 Copper Sheet, 100 Cable |
 
 ## What they read
 
@@ -103,6 +104,21 @@ Screens set to Tiles use the same look, for the first 16 monitors on the screen,
 
 <img alt="A Large Monitor Screen in Tiles, with graphs, readings and big numbers side by side" src="https://raw.githubusercontent.com/josh-tf/hypermonitors/main/docs/media/lineup-tiles.png" width="860">
 
+## Handheld Monitor
+
+<img alt="The Handheld Monitor scanning a container, showing a dashboard, and with a sensor in alarm and its light red" src="https://raw.githubusercontent.com/josh-tf/hypermonitors/main/docs/media/lineup-handheld.png" width="860">
+
+Your monitors and sensors in your hand, from anywhere on the map. Make one at the Equipment Workshop and equip it as you would an Object Scanner.
+
+- **Primary fire** scans what you point it at: a machine, belt, pipe, container, generator, power pole, sensor or screen, up to 100 m away. No sensor needed. After 12 seconds it goes back to your dashboard.
+- **Reload** (R) pins what you scanned to your dashboard, or takes it off again. A building without a sensor can be pinned too.
+- **Secondary fire** opens the panel. Choose which sensors it shows, in what order, as a list, two columns, tiles or a board you lay out yourself. From there you also get to every sensor's last 10 minutes.
+- With nothing pinned it shows all your sensors, those in alarm first. An alarm on your dashboard turns its light red.
+
+Your dashboard belongs to you, not to the device, so losing it loses nothing.
+
+## Copying settings
+
 **Copy and paste** settings between monitors, or between screens, with the game's own keys. Blueprints keep names, networks and what each screen shows.
 
 ## Settings
@@ -111,7 +127,7 @@ Pause menu > **Mods** > **Hypermonitors**. It is your own game's preference and 
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Show in the Hyper build menu tab | off | Off: the four buildings are in the **Logistics** tab, next to the game's Conveyor Throughput Monitor. On: they move to a **Hyper** tab, shared with the other Hyper mods when installed. |
+| Show in the Hyper build menu tab | off | Off: the seven buildings are in the **Logistics** tab, next to the game's Conveyor Throughput Monitor. On: they move to a **Hyper** tab, shared with the other Hyper mods when installed. |
 
 Everything else is set on each monitor, sensor or screen when you use it.
 
@@ -134,6 +150,7 @@ Hypermonitors follows your game's language: English and 12 more. They are machin
 - **[Hyperbelt](https://ficsit.app/mod/Hyperbelt)**: six tiers of belt and lift plus the Flux, up to 240,000 items a minute.
 - **[Hyperpipes](https://ficsit.app/mod/Hyperpipes)**: six tiers of pipe plus the Flux, up to 60,000 m³ of fluid a minute.
 - **[Hypermachines](https://ficsit.app/mod/Hypermachines)**: every production machine, extractor and generator in six tiers plus the Flux, up to 240,000 items a minute.
+- **[Hyperdrones](https://github.com/josh-tf/hyperdrones)**: faster drones that carry more, and drone ports with routes of many stops. Hypermonitors reads its ports too.
 - **[Hyperdepot](https://ficsit.app/mod/Hyperdepot)**: more out of the Dimensional Depot, with belts in and out of it, one-key upload and restock.
 - **[Teleport Logistics](https://ficsit.app/mod/TeleportLogistics)**: send items and fluids between distant factories, and travel between your outposts.
 - **[Hypertweaks](https://ficsit.app/mod/Hypertweaks)**: 27 quality of life settings, all off until you change one.
@@ -141,4 +158,4 @@ Hypermonitors follows your game's language: English and 12 more. They are machin
 
 ## Credits
 
-The models are made for this mod and use the game's own materials. Satisfactory and FICSIT belong to Coffee Stain; this is an unofficial mod.
+The models are made for this mod and use the game's own materials. The Handheld Monitor's textures are our own. Satisfactory and FICSIT belong to Coffee Stain; this is an unofficial mod.

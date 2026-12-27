@@ -95,6 +95,16 @@ msgctxt "Hypermonitors,HyperTabTip"
 msgid "Off: monitors, sensors and screens sit in the Logistics tab, just after the game's own belt monitor.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
 msgstr "Aus: Monitore, Sensoren und Bildschirme stehen in der Registerkarte „Logistik“, direkt nach dem Förderband-Durchsatzmonitor des Grundspiels.\n\nAn: Sie kommen in eine eigene Registerkarte „Hyper“, die sich auch die anderen Hyper-Mods teilen, falls installiert."
 
+#: HypermonitorsHandheld.cpp
+msgctxt "Hypermonitors,ItemHandheld"
+msgid "Handheld Monitor"
+msgstr "Handmonitor"
+
+#: HypermonitorsHandheld.cpp
+msgctxt "Hypermonitors,ItemHandheldDescription"
+msgid "Scans what you point it at, and shows your sensors wherever you are. Pin what you want to see, and lay it out as you like."
+msgstr "Scannt, worauf du ihn richtest, und zeigt deine Sensoren, wo immer du bist. Hefte an, was du sehen willst, und ordne es an, wie du magst."
+
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,MetricChange"
 msgid "Gain or loss"
@@ -207,8 +217,8 @@ msgstr "Kontrollbildschirme"
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchScreensInfo"
-msgid "Unlocks five sizes of screen that list your monitors and sensors."
-msgstr "Schaltet Bildschirme in fünf Größen frei, die deine Monitore und Sensoren auflisten."
+msgid "Unlocks five sizes of screen that list your monitors and sensors, and the Handheld Monitor."
+msgstr "Schaltet Bildschirme in fünf Größen frei, die deine Monitore und Sensoren auflisten, sowie den Handmonitor."
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchTree"
@@ -520,6 +530,11 @@ msgctxt "Hypermonitors,UiAllNetworks"
 msgid "All networks"
 msgstr "Alle Netzwerke"
 
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiAllSensors"
+msgid "All sensors"
+msgstr "Alle Sensoren"
+
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiArrange"
 msgid "Arrange for me"
@@ -560,6 +575,11 @@ msgctxt "Hypermonitors,UiClear"
 msgid "Clear"
 msgstr "Leeren"
 
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiDashboard"
+msgid "Dashboard"
+msgstr "Übersicht"
+
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiDown"
 msgid "Down"
@@ -579,6 +599,11 @@ msgstr "Noch keine Sensoren. Baue einen Sensor an ein Förderband, eine Pipeline
 msgctxt "Hypermonitors,UiEmptyBoard"
 msgid "Nothing on this board yet. Use this screen to lay it out."
 msgstr "Noch nichts auf dieser Tafel. Benutze diesen Bildschirm, um sie zu gestalten."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyDashboard"
+msgid "Nothing on your board yet. Scan something and pin it, or open the panel to lay it out."
+msgstr "Deine Tafel ist noch leer. Scanne etwas und hefte es an, oder öffne das Fenster und ordne sie an."
 
 #: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiEmptyMain"
@@ -604,6 +629,16 @@ msgstr "Messwert"
 msgctxt "Hypermonitors,UiFaceSign"
 msgid "Big number"
 msgstr "Große Zahl"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiHandheldFooter"
+msgid "{0} or Esc closes. Pinned sensors show on the device in your hand, up to {1}."
+msgstr "{0} oder Esc schließt. Angeheftete Sensoren erscheinen auf dem Gerät in deiner Hand, höchstens {1}."
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiHandheldKeys"
+msgid "{0}: scan   {1}: pin   {2}: dashboard"
+msgstr "{0}: scannen   {1}: anheften   {2}: Übersicht"
 
 #: HypermonitorsFaces.cpp
 msgctxt "Hypermonitors,UiHeading"
@@ -664,6 +699,11 @@ msgstr "Wie auf dem Monitor"
 msgctxt "Hypermonitors,UiLowest"
 msgid "Lowest: {0}"
 msgstr "Tiefstwert: {0}"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiMeasuring"
+msgid "Measuring..."
+msgstr "Messung läuft..."
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiMetric"
@@ -751,6 +791,26 @@ msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors)
 msgstr "Der Bildschirm zeigt nur {0} {0}|plural(one=ausgewählten Sensor,other=ausgewählte Sensoren)."
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPin"
+msgid "Pin to the device"
+msgstr "An das Gerät anheften"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiPinFull"
+msgid "No room to pin"
+msgstr "Kein Platz mehr"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiPinned"
+msgid "Pinned"
+msgstr "Angeheftet"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPinnedCount"
+msgid "Pinned ({0})"
+msgstr "Angeheftet ({0})"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiRemove"
 msgid "Remove"
 msgstr "Entfernen"
@@ -759,6 +819,16 @@ msgstr "Entfernen"
 msgctxt "Hypermonitors,UiSave"
 msgid "Save"
 msgstr "Speichern"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiScan"
+msgid "Scan: {0}"
+msgstr "Scan: {0}"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiScanNothing"
+msgid "Nothing to read here."
+msgstr "Hier gibt es nichts zu messen."
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiSearch"
@@ -830,6 +900,11 @@ msgctxt "Hypermonitors,UiTitle"
 msgid "TITLE"
 msgstr "TITEL"
 
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiToGraphs"
+msgid "Sensors and graphs"
+msgstr "Sensoren und Verläufe"
+
 #: HypermonitorsStyle.h
 msgctxt "Hypermonitors,UiTooHigh"
 msgid "TOO HIGH"
@@ -854,6 +929,11 @@ msgstr "Summen, {0}"
 msgctxt "Hypermonitors,UiUndo"
 msgid "Undo"
 msgstr "Rückgängig"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiUnpin"
+msgid "Unpin"
+msgstr "Lösen"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiUp"

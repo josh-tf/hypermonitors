@@ -95,6 +95,16 @@ msgctxt "Hypermonitors,HyperTabTip"
 msgid "Off: monitors, sensors and screens sit in the Logistics tab, just after the game's own belt monitor.\n\nOn: they move to their own Hyper tab, which the other Hyper mods share when installed."
 msgstr "オフ: モニター、センサー、スクリーンはロジスティクスタブで、ゲーム本来のコンベア・スループット・モニターのすぐ後ろに並ぶ。\n\nオン: 専用のHyperタブに移動する。他のHyper系MODを導入している場合は、同じタブを共有する。"
 
+#: HypermonitorsHandheld.cpp
+msgctxt "Hypermonitors,ItemHandheld"
+msgid "Handheld Monitor"
+msgstr "ハンドヘルドモニター"
+
+#: HypermonitorsHandheld.cpp
+msgctxt "Hypermonitors,ItemHandheldDescription"
+msgid "Scans what you point it at, and shows your sensors wherever you are. Pin what you want to see, and lay it out as you like."
+msgstr "向けたものをスキャンし、どこにいてもセンサーを表示する。見たいものをピン留めして、好きなように並べられる。"
+
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,MetricChange"
 msgid "Gain or loss"
@@ -207,8 +217,8 @@ msgstr "モニタースクリーン"
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchScreensInfo"
-msgid "Unlocks five sizes of screen that list your monitors and sensors."
-msgstr "モニターとセンサーを一覧表示する、5種類の大きさのスクリーンをアンロックする。"
+msgid "Unlocks five sizes of screen that list your monitors and sensors, and the Handheld Monitor."
+msgstr "モニターとセンサーを一覧表示する、5種類の大きさのスクリーンと、ハンドヘルドモニターをアンロックする。"
 
 #: Hypermonitors.cpp
 msgctxt "Hypermonitors,ResearchTree"
@@ -520,6 +530,11 @@ msgctxt "Hypermonitors,UiAllNetworks"
 msgid "All networks"
 msgstr "すべてのネットワーク"
 
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiAllSensors"
+msgid "All sensors"
+msgstr "すべてのセンサー"
+
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiArrange"
 msgid "Arrange for me"
@@ -560,6 +575,11 @@ msgctxt "Hypermonitors,UiClear"
 msgid "Clear"
 msgstr "すべて消す"
 
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiDashboard"
+msgid "Dashboard"
+msgstr "ダッシュボード"
+
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiDown"
 msgid "Down"
@@ -579,6 +599,11 @@ msgstr "センサーがまだありません。ベルト、パイプ、機械に
 msgctxt "Hypermonitors,UiEmptyBoard"
 msgid "Nothing on this board yet. Use this screen to lay it out."
 msgstr "このボードにはまだ何もありません。このスクリーンを使って配置してください。"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiEmptyDashboard"
+msgid "Nothing on your board yet. Scan something and pin it, or open the panel to lay it out."
+msgstr "ボードにはまだ何もありません。何かをスキャンしてピン留めするか、画面を開いて配置してください。"
 
 #: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiEmptyMain"
@@ -604,6 +629,16 @@ msgstr "測定値"
 msgctxt "Hypermonitors,UiFaceSign"
 msgid "Big number"
 msgstr "大きな数字"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiHandheldFooter"
+msgid "{0} or Esc closes. Pinned sensors show on the device in your hand, up to {1}."
+msgstr "{0}またはEscで閉じます。ピン留めしたセンサーは手元の端末に最大{1}個表示されます。"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiHandheldKeys"
+msgid "{0}: scan   {1}: pin   {2}: dashboard"
+msgstr "{0}：スキャン   {1}：ピン留め   {2}：ダッシュボード"
 
 #: HypermonitorsFaces.cpp
 msgctxt "Hypermonitors,UiHeading"
@@ -664,6 +699,11 @@ msgstr "モニターと同じ"
 msgctxt "Hypermonitors,UiLowest"
 msgid "Lowest: {0}"
 msgstr "最低: {0}"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiMeasuring"
+msgid "Measuring..."
+msgstr "測定中..."
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiMetric"
@@ -751,6 +791,26 @@ msgid "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors)
 msgstr "スクリーンには、選択した{0}個のセンサーだけが表示されます。"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPin"
+msgid "Pin to the device"
+msgstr "端末にピン留め"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiPinFull"
+msgid "No room to pin"
+msgstr "空きがありません"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiPinned"
+msgid "Pinned"
+msgstr "ピン留め"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPinnedCount"
+msgid "Pinned ({0})"
+msgstr "ピン留め（{0}）"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiRemove"
 msgid "Remove"
 msgstr "削除"
@@ -759,6 +819,16 @@ msgstr "削除"
 msgctxt "Hypermonitors,UiSave"
 msgid "Save"
 msgstr "保存"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiScan"
+msgid "Scan: {0}"
+msgstr "スキャン：{0}"
+
+#: HypermonitorsDisplay.cpp
+msgctxt "Hypermonitors,UiScanNothing"
+msgid "Nothing to read here."
+msgstr "ここには測定できるものがありません。"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiSearch"
@@ -830,6 +900,11 @@ msgctxt "Hypermonitors,UiTitle"
 msgid "TITLE"
 msgstr "タイトル"
 
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiToGraphs"
+msgid "Sensors and graphs"
+msgstr "センサーとグラフ"
+
 #: HypermonitorsStyle.h
 msgctxt "Hypermonitors,UiTooHigh"
 msgid "TOO HIGH"
@@ -854,6 +929,11 @@ msgstr "合計: {0}"
 msgctxt "Hypermonitors,UiUndo"
 msgid "Undo"
 msgstr "元に戻す"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiUnpin"
+msgid "Unpin"
+msgstr "ピン留めを外す"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiUp"

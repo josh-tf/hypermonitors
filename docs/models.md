@@ -1,6 +1,6 @@
 # Models and icons
 
-All nine models are our own, built by `scripts/make-models.py` in the game's factory material. The meshes, light textures, icons and `models.json` (sizes, collision boxes, light colours) are in `assets/`, so a build needs nothing else.
+All our models are our own work. Those of the buildings are built by `scripts/make-models.py` in the game's factory material. The meshes, light textures, icons and `models.json` (sizes, collision boxes, light colours) are in `assets/`, so a build needs nothing else.
 
 To rebuild them (Blender 4.3, headless; it needs the parts kit in `../tools/blender-parts`, which is not in this repo):
 
@@ -18,6 +18,8 @@ That also renders the icons, and larger pictures into `docs/media/`, which `node
 **Slots.** `factory` is the game's shared factory material, which takes paint. `light` is one of `MI_HypermonitorsLight{Good,Warn,Bad,Off}`, set by the building. They are copies of the Dimensional Depot's material with flat textures and a colour from `LIGHTS` in `make-models.py`.
 
 `make-assets.py` imports everything during a build, makes the smaller LODs, and stops the build if a size, slot or collision box is not what `models.json` says.
+
+**The Handheld Monitor** is its own script, `scripts/make-handheld.sh`, with its own 2048 px textures baked in Cycles into `assets/handheld/`. It takes about a minute and a half and also renders the item's icons and the `render-handheld*.png` pictures in `docs/media/`. Its decals are drawn by `scripts/make-handheld-decals.py`, and its materials are made in `make-assets.py` as children of the Object Scanner's.
 
 The mod's own icon is drawn from `assets/icon128.svg`:
 

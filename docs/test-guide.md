@@ -1,6 +1,6 @@
-# Testing 0.3.0 in the game
+# Testing 0.4.0 in the game
 
-About 25 minutes; new in 0.3.0 are steps 14 to 18. The server checks cover the numbers, saving and speed. What they can't see is everything drawn on your
+About 30 minutes; new in 0.4.0 are steps 19 to 21. The server checks cover the numbers, saving and speed. What they can't see is everything drawn on your
 screen, so that is what this is for. Use a copy of a save.
 
 1. **Belt.** Build an Inline Monitor on a moving belt. Both displays are readable, the right way round, and show the item,
@@ -24,5 +24,8 @@ screen, so that is what this is for. Use a copy of a save.
 16. **Order.** Try each on a list of containers. With **Highest**, rows change places at most every 10 seconds.
 17. **Many.** With over 24 sensors on a Large screen the pages are evenly filled. A container with millions in it still fits its row and tile.
 18. **Two players,** on a server or hosted. Both see the same board and readings; one saves a new layout while the other looks at the screen, and it changes for both; a player who joins later sees it too.
+19. **Handheld.** Make one at the Equipment Workshop and equip it. The hand holds the grip, the display sits in its frame and is readable, also while walking, sprinting and at a low and a high field of view.
+20. **Scan and dashboard.** Left click a machine, belt, container, sensor and screen: each shows its numbers, and after 12 seconds the dashboard is back. Left click at the sky: back at once. R pins and unpins what is scanned, also without a sensor on it. Right click: change title, order and layout, try each layout, lay out a board, save. Pin something in alarm: the light turns red. Save, load, and the dashboard is still there.
+21. **Seen by others.** Third person, and a second player: the handheld and what it shows look right from the outside. Drop it: the item lies flat.
 
 Worth a screenshot if off: display too bright, dark, blurred or mirrored; text cut off; a model floating or sunk in.

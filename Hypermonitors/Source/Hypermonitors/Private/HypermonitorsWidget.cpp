@@ -8,6 +8,7 @@
 #include "HypermonitorsBoardEditor.h"
 #include "HypermonitorsBuildings.h"
 #include "HypermonitorsGraph.h"
+#include "HypermonitorsHandheld.h"
 #include "HypermonitorsStyle.h"
 #include "HypermonitorsSubsystem.h"
 #include "InputCoreTypes.h"
@@ -18,7 +19,6 @@
 #include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Views/SListView.h"
-#include "Widgets/Views/STableRow.h"
 
 namespace
 {
@@ -49,6 +49,91 @@ TSharedRef<SWidget> WindowOption(const FText &Name, TFunction<bool()> Get, TFunc
     })[SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)[Tick] +
        SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Line(Name, 14)]];
 }
+/** What a sensor reads now, big. */
+TSharedRef<SWidget> WindowLive(TFunction<FText()> Name, TFunction<FHypermonitorsReading()> Read)
+{
+    using namespace HypermonitorsUi;
+    return Surface(
+        SNew(SVerticalBox) +
+            SVerticalBox::Slot().AutoHeight()[Line(TAttribute<FText>::CreateLambda(Name), 16)] +
+            SVerticalBox::Slot().AutoHeight()
+                [SNew(SHorizontalBox) +
+                 SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Font(Font(30, true)).Text_Lambda([Read] {
+                     const FHypermonitorsReading Reading = Read();
+                     return Reading.Kind == EHypermonitorsKind::None ? HypermonitorsText::Status(Reading) : HypermonitorsText::Amount(Reading, Reading.Value);
+                 }).ColorAndOpacity_Lambda([Read] { return FSlateColor(Read().Alarm == EHypermonitorsAlarm::None ? Orange : Red); })] +
+                 SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0, 0, 0)[Line(TAttribute<FText>::CreateLambda([Read] { return AlarmText(Read()); }), 15, Red, true)] +
+                 SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center)[Line(TAttribute<FText>::CreateLambda([Read] {
+                     const FHypermonitorsReading Reading = Read();
+                     return Reading.Share() < 0.f ? FText::GetEmpty()
+                                                  : FText::Format(NSLOCTEXT("Hypermonitors", "UiShareOf", "{0} of {1}"), FText::AsPercent(Reading.Share()), HypermonitorsText::Amount(Reading, Reading.Max));
+                 }), 14)]] +
+            SVerticalBox::Slot().AutoHeight()[Line(TAttribute<FText>::CreateLambda([Read] { return Read().Kind == EHypermonitorsKind::None ? FText::GetEmpty() : HypermonitorsText::Detail(Read()); }), 14, TextMuted)],
+        FSlateColor(PanelRaised), FMargin(16, 10));
+}
+/** The last 10 minutes, with its highest and lowest. Makes the graph. */
+TSharedRef<SWidget> WindowHistory(TSharedPtr<SHypermonitorsGraph> &Graph, TFunction<FHypermonitorsReading()> Read, TFunction<bool()> HasAlarms, float Height)
+{
+    using namespace HypermonitorsUi;
+    // The graph's own numbers are in the text above and below it.
+    SAssignNew(Graph, SHypermonitorsGraph);
+    const TWeakPtr<SHypermonitorsGraph> Drawn = Graph;
+    const auto Edge = [Drawn, Read](bool bHighest) {
+        const TSharedPtr<SHypermonitorsGraph> Of = Drawn.Pin();
+        if (!Of || Of->GetValues().Num() < 2)
+            return bHighest ? NSLOCTEXT("Hypermonitors", "UiNoHistory", "The graph fills in as time passes.") : FText::GetEmpty();
+        return bHighest ? FText::Format(NSLOCTEXT("Hypermonitors", "UiHighest", "Highest: {0}"), HypermonitorsText::Amount(Read(), FMath::Max(Of->GetValues())))
+                        : FText::Format(NSLOCTEXT("Hypermonitors", "UiLowest", "Lowest: {0}"), HypermonitorsText::Amount(Read(), FMath::Min(Of->GetValues())));
+    };
+    return Surface(
+        SNew(SVerticalBox) +
+            SVerticalBox::Slot().AutoHeight()
+                [SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1)[Line(TAttribute<FText>::CreateLambda([Edge] { return Edge(true); }), 12, TextMuted)] +
+                 SHorizontalBox::Slot().AutoWidth()[Line(TAttribute<FText>::CreateLambda([HasAlarms] {
+                     return HasAlarms() ? NSLOCTEXT("Hypermonitors", "UiAlarmLines", "Red lines: the alarms") : FText::GetEmpty();
+                 }), 12, TextMuted)]] +
+            SVerticalBox::Slot().AutoHeight().Padding(0, 4)[SNew(SBox).HeightOverride(Height)[Graph.ToSharedRef()]] +
+            SVerticalBox::Slot().AutoHeight()
+                [SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth()[Line(NSLOCTEXT("Hypermonitors", "UiTenMinutesAgo", "10 minutes ago"), 12, TextMuted)] +
+                 SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Center)[Line(TAttribute<FText>::CreateLambda([Edge] { return Edge(false); }), 12, TextMuted)] +
+                 SHorizontalBox::Slot().AutoWidth()[Line(NSLOCTEXT("Hypermonitors", "UiNow", "Now"), 12, TextMuted)]],
+        FSlateColor(Well), FMargin(12, 8));
+}
+/** A sensor in a list: its name, its network where Network gives it, its alarm and value. */
+TSharedRef<SWidget> WindowRow(const TSharedPtr<FHypermonitorsRow> &Item, TFunction<FText()> Network)
+{
+    using namespace HypermonitorsUi;
+    return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(TAttribute<FText>::CreateLambda([Item] { return HypermonitorsText::Name(Item->Name, Item->Reading); }), 14)] +
+                SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 0, 0)[Line(TAttribute<FText>::CreateLambda(Network), 12, TextMuted)] +
+                SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 0, 0)[Line(TAttribute<FText>::CreateLambda([Item] { return AlarmText(Item->Reading); }), 12, Red, true)] +
+                SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 6, 0)[SNew(STextBlock).Font(Font(14, true)).Text_Lambda([Item] {
+                    return Item->Reading.Kind == EHypermonitorsKind::None ? HypermonitorsText::Status(Item->Reading) : HypermonitorsText::Value(Item->Reading);
+                }).ColorAndOpacity_Lambda([Item] { return FSlateColor(Item->Reading.Alarm != EHypermonitorsAlarm::None ? Red : Item->Reading.Kind == EHypermonitorsKind::None ? TextMuted : Orange); })];
+}
+/** The box in front of a sensor in a list: orange with its place, or empty. */
+TSharedRef<SWidget> WindowPlace(TFunction<bool()> IsOn, TFunction<int32()> Place)
+{
+    using namespace HypermonitorsUi;
+    return SNew(SBox).WidthOverride(28).HeightOverride(24)[SNew(SBorder)
+                                                                          .BorderImage(FCoreStyle::Get().GetBrush(TEXT("GenericWhiteBox")))
+                                                                          .BorderBackgroundColor_Lambda([IsOn] { return FSlateColor(IsOn() ? Orange : Well); })
+                                                                          .Padding(FMargin(0))
+                                                                          .HAlign(HAlign_Center)
+                                                                          .VAlign(VAlign_Center)[SNew(STextBlock).Font(Font(13, true)).ColorAndOpacity(Well).Text_Lambda([Place] {
+            const int32 At = Place();
+            return At == INDEX_NONE ? FText::GetEmpty() : FText::AsNumber(At + 1);
+        })]];
+}
+const FTableRowStyle &WindowRowStyle()
+{
+    static const FTableRowStyle RowStyle = [] {
+        FTableRowStyle V;
+        const FSlateNoResource None;
+        V.SetEvenRowBackgroundBrush(None).SetEvenRowBackgroundHoveredBrush(None).SetOddRowBackgroundBrush(None).SetOddRowBackgroundHoveredBrush(None);
+        return V;
+    }();
+    return RowStyle;
+}
 } // namespace
 
 // --- Both windows ----------------------------------------------------------------------------------------------------
@@ -70,15 +155,16 @@ UHypermonitorsWindow::UHypermonitorsWindow(const FObjectInitializer &ObjectIniti
     mDesiredAlignmentSize = FSlateChildSize(ESlateSizeRule::Fill);
 }
 
-TSharedRef<SWidget> UHypermonitorsWindow::RebuildWidget()
+FText UHypermonitorsWindow::Title() const
+{
+    const AFGBuildable *Building = Cast<AFGBuildable>(mInteractObject);
+    return Building ? Building->mDisplayName : FText::GetEmpty();
+}
+
+TSharedRef<SWidget> UHypermonitorsWindow::Footer()
 {
     using namespace HypermonitorsUi;
-    const AFGBuildable *Building = Cast<AFGBuildable>(mInteractObject);
-    const auto TitleBar = Surface(
-        SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(16, 0)[Line(Building ? Building->mDisplayName : FText::GetEmpty(), 18)] +
-            SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(54).HeightOverride(42)[Action(FText::FromString(TEXT("×")), [this] { return Close(); })]],
-        FSlateColor(Hex(TEXT("3E3E3E"))), FMargin(0));
-    const auto Footer = Surface(
+    return Surface(
         SNew(SHorizontalBox) +
             SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 14, 0)
                 [SNew(SBox).MinDesiredWidth(140)[Action(NSLOCTEXT("Hypermonitors", "UiSave", "Save"), [this] { return Save(); }, [] { return true; })]] +
@@ -86,9 +172,18 @@ TSharedRef<SWidget> UHypermonitorsWindow::RebuildWidget()
                 [Line(FText::Format(NSLOCTEXT("Hypermonitors", "UiKeys", "{0} or Esc closes without saving"), WindowUseKey(GetOwningPlayer())), 12, TextMuted)] +
             SHorizontalBox::Slot().AutoWidth()[Action(NSLOCTEXT("Hypermonitors", "UiCancel", "Cancel"), [this] { return Close(); })],
         FSlateColor(PanelRaised), FMargin(14, 10));
+}
+
+TSharedRef<SWidget> UHypermonitorsWindow::RebuildWidget()
+{
+    using namespace HypermonitorsUi;
+    const auto TitleBar = Surface(
+        SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(16, 0)[Line(Title(), 18)] +
+            SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(54).HeightOverride(42)[Action(FText::FromString(TEXT("×")), [this] { return Close(); })]],
+        FSlateColor(Hex(TEXT("3E3E3E"))), FMargin(0));
     const auto Window = SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[TitleBar] +
                         SVerticalBox::Slot().AutoHeight()[Surface(SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Body()] +
-                                                                      SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)[Footer],
+                                                                      SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)[Footer()],
                                                                   FSlateColor(Panel), FMargin(8))];
     // Shrunk to fit a small screen or a large interface scale.
     SAssignNew(ContentRoot, SBox)[SNew(SOverlay) + SOverlay::Slot()[Surface(SNullWidget::NullWidget, FSlateColor(FLinearColor(0, 0, 0, .38f)), FMargin(0))] +
@@ -106,6 +201,7 @@ void UHypermonitorsWindow::NativeConstruct()
     {
         Server->OnDirectory.AddUObject(this, &UHypermonitorsWindow::OnDirectory);
         Server->OnHistory.AddUObject(this, &UHypermonitorsWindow::OnHistory);
+        Server->OnHistoryOf.AddUObject(this, &UHypermonitorsWindow::OnHistoryOf);
     }
     GetWorld()->GetTimerManager().SetTimer(Timer, this, &UHypermonitorsWindow::Poll, WindowPollSeconds, true);
     Poll();
@@ -117,6 +213,7 @@ void UHypermonitorsWindow::NativeDestruct()
     {
         Server->OnDirectory.RemoveAll(this);
         Server->OnHistory.RemoveAll(this);
+        Server->OnHistoryOf.RemoveAll(this);
     }
     if (UWorld *World = GetWorld())
         World->GetTimerManager().ClearTimer(Timer);
@@ -142,6 +239,17 @@ FReply UHypermonitorsWindow::Close()
         ContentRoot->SetContent(SNullWidget::NullWidget);
     RemoveFromParent();
     return FReply::Handled();
+}
+
+FReply UHypermonitorsWindow::Swap(TSubclassOf<UHypermonitorsWindow> To)
+{
+    const APlayerController *Player = GetOwningPlayer();
+    // Once this one is out of the game's list of windows.
+    GetWorld()->GetTimerManager().SetTimerForNextTick([HUD = TWeakObjectPtr<AFGHUD>(Player ? Cast<AFGHUD>(Player->GetHUD()) : nullptr), To, On = TWeakObjectPtr<UObject>(mInteractObject)] {
+        if (HUD.IsValid() && On.IsValid())
+            HUD->OpenInteractUI(To, On.Get());
+    });
+    return Close();
 }
 
 FReply UHypermonitorsWindow::NativeOnPreviewKeyDown(const FGeometry &Geometry, const FKeyEvent &Key)
@@ -231,49 +339,8 @@ TSharedRef<SWidget> UHypermonitorsSensorWindow::Body()
     const auto Read = [Sensor] { return Sensor.IsValid() ? Sensor->GetReading() : FHypermonitorsReading(); };
     const FHypermonitorsSensorSettings Now = Sensor.IsValid() ? Sensor->GetSettings() : FHypermonitorsSensorSettings();
 
-    const auto Live = Surface(
-        SNew(SVerticalBox) +
-            SVerticalBox::Slot().AutoHeight()[Line(TAttribute<FText>::CreateLambda([Sensor, Read] { return HypermonitorsText::Name(Sensor.IsValid() ? Sensor->GetSettings().Name : FString(), Read()); }), 16)] +
-            SVerticalBox::Slot().AutoHeight()
-                [SNew(SHorizontalBox) +
-                 SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Font(Font(30, true)).Text_Lambda([Read] {
-                     const FHypermonitorsReading Reading = Read();
-                     return Reading.Kind == EHypermonitorsKind::None ? HypermonitorsText::Status(Reading) : HypermonitorsText::Amount(Reading, Reading.Value);
-                 }).ColorAndOpacity_Lambda([Read] { return FSlateColor(Read().Alarm == EHypermonitorsAlarm::None ? Orange : Red); })] +
-                 SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0, 0, 0)[Line(TAttribute<FText>::CreateLambda([Read] { return AlarmText(Read()); }), 15, Red, true)] +
-                 SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center)[Line(TAttribute<FText>::CreateLambda([Read] {
-                     const FHypermonitorsReading Reading = Read();
-                     return Reading.Share() < 0.f ? FText::GetEmpty()
-                                                  : FText::Format(NSLOCTEXT("Hypermonitors", "UiShareOf", "{0} of {1}"), FText::AsPercent(Reading.Share()), HypermonitorsText::Amount(Reading, Reading.Max));
-                 }), 14)]] +
-            SVerticalBox::Slot().AutoHeight()[Line(TAttribute<FText>::CreateLambda([Read] { return Read().Kind == EHypermonitorsKind::None ? FText::GetEmpty() : HypermonitorsText::Detail(Read()); }), 14, TextMuted)],
-        FSlateColor(PanelRaised), FMargin(16, 10));
-
-    // The graph's own numbers are in the text above and below it.
-    SAssignNew(Graph, SHypermonitorsGraph);
-    const TWeakPtr<SHypermonitorsGraph> Drawn = Graph;
-    const auto Edge = [Drawn, Read](bool bHighest) {
-        const TSharedPtr<SHypermonitorsGraph> Of = Drawn.Pin();
-        if (!Of || Of->GetValues().Num() < 2)
-            return bHighest ? NSLOCTEXT("Hypermonitors", "UiNoHistory", "The graph fills in as time passes.") : FText::GetEmpty();
-        return bHighest ? FText::Format(NSLOCTEXT("Hypermonitors", "UiHighest", "Highest: {0}"), HypermonitorsText::Amount(Read(), FMath::Max(Of->GetValues())))
-                        : FText::Format(NSLOCTEXT("Hypermonitors", "UiLowest", "Lowest: {0}"), HypermonitorsText::Amount(Read(), FMath::Min(Of->GetValues())));
-    };
-    const auto History = Surface(
-        SNew(SVerticalBox) +
-            SVerticalBox::Slot().AutoHeight()
-                [SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1)[Line(TAttribute<FText>::CreateLambda([Edge] { return Edge(true); }), 12, TextMuted)] +
-                 SHorizontalBox::Slot().AutoWidth()[Line(TAttribute<FText>::CreateLambda([Sensor] {
-                     const bool bAlarms = Sensor.IsValid() && (Sensor->GetSettings().AlarmBelow >= 0.f || Sensor->GetSettings().AlarmAbove >= 0.f);
-                     return bAlarms ? NSLOCTEXT("Hypermonitors", "UiAlarmLines", "Red lines: the alarms") : FText::GetEmpty();
-                 }), 12, TextMuted)]] +
-            SVerticalBox::Slot().AutoHeight().Padding(0, 4)[SNew(SBox).HeightOverride(120)[Graph.ToSharedRef()]] +
-            SVerticalBox::Slot().AutoHeight()
-                [SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth()[Line(NSLOCTEXT("Hypermonitors", "UiTenMinutesAgo", "10 minutes ago"), 12, TextMuted)] +
-                 SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Center)[Line(TAttribute<FText>::CreateLambda([Edge] { return Edge(false); }), 12, TextMuted)] +
-                 SHorizontalBox::Slot().AutoWidth()[Line(NSLOCTEXT("Hypermonitors", "UiNow", "Now"), 12, TextMuted)]],
-        FSlateColor(Well), FMargin(12, 8));
-
+    const auto Live = WindowLive([Sensor, Read] { return HypermonitorsText::Name(Sensor.IsValid() ? Sensor->GetSettings().Name : FString(), Read()); }, Read);
+    const auto History = WindowHistory(Graph, Read, [Sensor] { return Sensor.IsValid() && (Sensor->GetSettings().AlarmBelow >= 0.f || Sensor->GetSettings().AlarmAbove >= 0.f); }, 120.f);
     const auto WithUnit = [this, Read](const FText &Plain) {
         return TAttribute<FText>::CreateLambda([this, Read, Plain] {
             FHypermonitorsReading Picked = Read();
@@ -414,16 +481,90 @@ void UHypermonitorsSensorWindow::ReleaseSlateResources(bool ReleaseChildren)
     Graph.Reset();
 }
 
+// --- Windows with a list ---------------------------------------------------------------------------------------------
+
+TSharedRef<SWidget> UHypermonitorsListWindow::SensorList(float Height)
+{
+    using namespace HypermonitorsUi;
+    static const FTableViewStyle ViewStyle = FTableViewStyle().SetBackgroundBrush(FSlateNoResource());
+    const auto Note = [this] {
+        return !bListed          ? NSLOCTEXT("Hypermonitors", "UiLoading", "Loading the sensors...")
+               : All.IsEmpty()   ? NSLOCTEXT("Hypermonitors", "UiNoSensors", "No sensors yet. Build one on a belt, pipe or machine.")
+               : Shown.IsEmpty() ? NSLOCTEXT("Hypermonitors", "UiNoMatch", "No sensors here. Try another network or search.")
+                                 : FText::GetEmpty();
+    };
+    const auto Sensors =
+        SNew(SOverlay) +
+        SOverlay::Slot()[SAssignNew(List, SListView<FItem>)
+                             .ListViewStyle(&ViewStyle)
+                             .ListItemsSource(&Shown)
+                             .SelectionMode(ESelectionMode::None)
+                             .OnGenerateRow_Lambda([this](FItem Item, const TSharedRef<STableViewBase> &Owner) { return MakeRow(Item, Owner); })] +
+        SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(STextBlock).Text_Lambda([Note] { return Note(); }).Font(Font(14)).ColorAndOpacity(TextMuted).Visibility(EVisibility::HitTestInvisible)];
+    return SNew(SVerticalBox) +
+           SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[SAssignNew(SearchField, SEditableTextBox)
+                                                                     .Style(&InputStyle())
+                                                                     .HintText(NSLOCTEXT("Hypermonitors", "UiSearch", "Search sensors"))
+                                                                     .ClearKeyboardFocusOnCommit(false)
+                                                                     .OnTextChanged_Lambda([this](const FText &) { Fill(); })] +
+           SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(Height)[Surface(Sensors, FSlateColor(Well), FMargin(4))]];
+}
+
+void UHypermonitorsListWindow::Poll()
+{
+    // One question at a time: a big list on a slow connection takes longer than a poll.
+    auto *Server = Remote();
+    if (!Server || bAsked)
+        return;
+    bAsked = true;
+    Server->Server_RequestDirectory();
+}
+
+void UHypermonitorsListWindow::OnDirectory()
+{
+    bAsked = false;
+    TMap<int32, FItem> Known;
+    for (const FItem &Item : All)
+        Known.Add(Item->Id, Item);
+    bool bChanged = !bListed;
+    bListed = true;
+    All.Reset();
+    if (const auto *Server = Remote())
+        for (const FHypermonitorsRow &Row : Server->Directory)
+        {
+            FItem Item = Known.FindRef(Row.Id);
+            bChanged |= !Item || Item->Network != Row.Network || Item->Name != Row.Name;
+            if (!Item)
+                Item = MakeShared<FHypermonitorsRow>();
+            *Item = Row; // the row's texts read it
+            All.Add(Item);
+        }
+    OnListed(bChanged || All.Num() != Known.Num());
+}
+
+bool UHypermonitorsListWindow::IsFound(const FHypermonitorsRow &Row) const
+{
+    const FString Search = SearchField ? SearchField->GetText().ToString().TrimStartAndEnd() : FString();
+    return Search.IsEmpty() || HypermonitorsText::Name(Row.Name, Row.Reading).ToString().Contains(Search) || HypermonitorsText::NetworkName(Row.Network).ToString().Contains(Search);
+}
+
+void UHypermonitorsListWindow::ReleaseSlateResources(bool ReleaseChildren)
+{
+    Super::ReleaseSlateResources(ReleaseChildren);
+    SearchField.Reset();
+    List.Reset();
+}
+
 // --- The screen's window ---------------------------------------------------------------------------------------------
 
 TSharedRef<SWidget> UHypermonitorsScreenWindow::Body()
 {
     using namespace HypermonitorsUi;
-    if (const auto *Screen = Cast<AHypermonitorsScreen>(mInteractObject))
-    {
-        Edited = Screen->GetSettings();
-        Picked = Screen->GetPicked();
-    }
+    FHypermonitorsShown Now;
+    Get(Now);
+    Edited = Now.Settings;
+    Picked = Now.Picked;
+    Most = Now.Most;
     const auto Fields =
         SNew(SVerticalBox) +
         SVerticalBox::Slot().AutoHeight()[Field(NSLOCTEXT("Hypermonitors", "UiTitle", "TITLE"), TitleField, Edited.Title, TAttribute<FText>::CreateLambda([this] {
@@ -447,7 +588,7 @@ TSharedRef<SWidget> UHypermonitorsScreenWindow::Body()
              SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 10, 0)
                  [WindowOption(NSLOCTEXT("Hypermonitors", "UiOptionAlarms", "Alarms first"), [this] { return Edited.bAlarmsFirst; }, [this] { Edited.bAlarmsFirst = !Edited.bAlarmsFirst; })] +
              SHorizontalBox::Slot().AutoWidth()
-                 [SNew(SBox).Visibility_Lambda([this] { return IsBoard() ? EVisibility::Collapsed : EVisibility::Visible; })[WindowOption(NSLOCTEXT("Hypermonitors", "UiOptionTotals", "Totals at the bottom"), [this] { return Edited.bTotals; }, [this] { Edited.bTotals = !Edited.bTotals; })]]];
+                 [SNew(SBox).Visibility_Lambda([this] { return IsBoard() || !HasTotals() ? EVisibility::Collapsed : EVisibility::Visible; })[WindowOption(NSLOCTEXT("Hypermonitors", "UiOptionTotals", "Totals at the bottom"), [this] { return Edited.bTotals; }, [this] { Edited.bTotals = !Edited.bTotals; })]]];
     const auto Layouts = SNew(SHorizontalBox);
     for (const TPair<EHypermonitorsLayout, FText> &Each : {TPair<EHypermonitorsLayout, FText>(EHypermonitorsLayout::Auto, NSLOCTEXT("Hypermonitors", "UiLayoutAuto", "Automatic")),
                                                            TPair<EHypermonitorsLayout, FText>(EHypermonitorsLayout::OneColumn, NSLOCTEXT("Hypermonitors", "UiLayoutOne", "One column")),
@@ -487,15 +628,11 @@ TSharedRef<SWidget> UHypermonitorsScreenWindow::Body()
             [this, Sort = Each.Key] { return Edited.Sort == Sort; })];
     Fields->AddSlot().AutoHeight().Padding(0, 12, 0, 5)[WindowLabel(NSLOCTEXT("Hypermonitors", "UiSort", "ORDER"))];
     Fields->AddSlot().AutoHeight()[Sorts];
-    // What the screen and its editor show is as big as a face is, less its frame.
-    const auto *Of = mInteractObject ? Cast<AHypermonitorsScreen>(mInteractObject) : nullptr;
-    const FVector2D SizeCm = (Of ? Of->Size : FVector2D(400., 300.)) - FVector2D(20., 20.);
-    const FVector2D Area = FHypermonitorsFaces::BoardArea(SizeCm * FHypermonitorsFaces::PixelsPerCm(SizeCm));
     SAssignNew(Board, SHypermonitorsBoard)
-        .Tiles(Of ? Of->GetTiles() : TArray<FHypermonitorsTile>())
-        .Grid(Of ? Of->Grid : FIntPoint(4, 3))
-        .Area(Area)
-        .Width(float(FMath::Min(860., 440. * Area.X / Area.Y)))
+        .Tiles(Now.Tiles)
+        .Grid(Now.Grid)
+        .Area(Now.Area)
+        .Width(float(FMath::Min(860., 440. * Now.Area.X / Now.Area.Y)))
         .OnSelected(FSimpleDelegate::CreateUObject(this, &UHypermonitorsScreenWindow::ShowSelected));
     SAssignNew(Lower, SBox);
     ShowLower();
@@ -503,6 +640,24 @@ TSharedRef<SWidget> UHypermonitorsScreenWindow::Body()
     bListed = !All.IsEmpty();
     return SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Surface(Fields, FSlateColor(PanelRaised), FMargin(20, 14))] +
            SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)[Lower.ToSharedRef()];
+}
+
+bool UHypermonitorsScreenWindow::Get(FHypermonitorsShown &Out) const
+{
+    const auto *Screen = Cast<AHypermonitorsScreen>(mInteractObject);
+    if (!Screen)
+        return false;
+    // A face is as big as the model less its frame.
+    const FVector2D SizeCm = Screen->Size - FVector2D(20., 20.);
+    Out = {Screen->GetSettings(), Screen->GetPicked(), Screen->GetTiles(), Screen->GetRows(), Screen->Grid, FHypermonitorsFaces::BoardArea(SizeCm * FHypermonitorsFaces::PixelsPerCm(SizeCm)),
+           AHypermonitorsScreen::MaxRows};
+    return true;
+}
+
+void UHypermonitorsScreenWindow::Send(const FHypermonitorsScreenSettings &Settings, const TArray<int32> &NewPicked, const TArray<FHypermonitorsTile> &Tiles)
+{
+    if (auto *Server = Remote())
+        Server->Server_ConfigureScreen(Cast<AHypermonitorsScreen>(mInteractObject), Settings, NewPicked, Tiles);
 }
 
 void UHypermonitorsScreenWindow::ShowLower()
@@ -513,42 +668,15 @@ void UHypermonitorsScreenWindow::ShowLower()
     ShowBoardRows();
 }
 
-TSharedRef<SWidget> UHypermonitorsScreenWindow::SensorList(float Height)
-{
-    using namespace HypermonitorsUi;
-    static const FTableViewStyle ViewStyle = FTableViewStyle().SetBackgroundBrush(FSlateNoResource());
-    const auto Note = [this] {
-        return !bListed          ? NSLOCTEXT("Hypermonitors", "UiLoading", "Loading the sensors...")
-               : All.IsEmpty()   ? NSLOCTEXT("Hypermonitors", "UiNoSensors", "No sensors yet. Build one on a belt, pipe or machine.")
-               : Shown.IsEmpty() ? NSLOCTEXT("Hypermonitors", "UiNoMatch", "No sensors here. Try another network or search.")
-                                 : FText::GetEmpty();
-    };
-    const auto Sensors =
-        SNew(SOverlay) +
-        SOverlay::Slot()[SAssignNew(List, SListView<FItem>)
-                             .ListViewStyle(&ViewStyle)
-                             .ListItemsSource(&Shown)
-                             .SelectionMode(ESelectionMode::None)
-                             .OnGenerateRow_Lambda([this](FItem Item, const TSharedRef<STableViewBase> &Owner) { return MakeRow(Item, Owner); })] +
-        SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(STextBlock).Text_Lambda([Note] { return Note(); }).Font(Font(14)).ColorAndOpacity(TextMuted).Visibility(EVisibility::HitTestInvisible)];
-    return SNew(SVerticalBox) +
-           SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[SAssignNew(SearchField, SEditableTextBox)
-                                                                     .Style(&InputStyle())
-                                                                     .HintText(NSLOCTEXT("Hypermonitors", "UiSearch", "Search sensors"))
-                                                                     .ClearKeyboardFocusOnCommit(false)
-                                                                     .OnTextChanged_Lambda([this](const FText &) { Fill(); })] +
-           SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(Height)[Surface(Sensors, FSlateColor(Well), FMargin(4))]];
-}
-
 TSharedRef<SWidget> UHypermonitorsScreenWindow::Picker()
 {
     using namespace HypermonitorsUi;
     return Surface(
         SNew(SVerticalBox) +
         SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[Line(TAttribute<FText>::CreateLambda([this] {
-            if (Picked.IsEmpty() ? Shown.Num() > AHypermonitorsScreen::MaxRows : Picked.Num() >= AHypermonitorsScreen::MaxRows)
+            if (Picked.IsEmpty() ? Shown.Num() > Most : Picked.Num() >= Most)
                 return FText::Format(NSLOCTEXT("Hypermonitors", "UiPickMost", "A screen shows at most {0} sensors. Pick the ones you want, or use more networks and screens."),
-                                     AHypermonitorsScreen::MaxRows);
+                                     Most);
             return Picked.IsEmpty() ? NSLOCTEXT("Hypermonitors", "UiPickNone", "Nothing picked: the screen shows all the sensors of its network. Click sensors to show only those.")
                                     : FText::Format(NSLOCTEXT("Hypermonitors", "UiPickSome", "The screen shows only the {0} picked {0}|plural(one=sensor,other=sensors)."), Picked.Num());
         }), 13)] +
@@ -680,11 +808,12 @@ void UHypermonitorsScreenWindow::ShowBoardRows()
     if (!Board || !IsBoard())
         return;
     TArray<FHypermonitorsRow> Rows;
-    const auto *Screen = Cast<AHypermonitorsScreen>(mInteractObject);
+    FHypermonitorsShown Now;
+    Get(Now);
     for (const FItem &Item : All)
     {
         FHypermonitorsRow &Row = Rows.Add_GetRef(*Item);
-        if (const auto *Drawn = Screen ? Screen->GetRows().FindByPredicate([&Row](const FHypermonitorsRow &Each) { return Each.Id == Row.Id; }) : nullptr)
+        if (const auto *Drawn = Now.Rows.FindByPredicate([&Row](const FHypermonitorsRow &Each) { return Each.Id == Row.Id; }))
             Row.History = Drawn->History;
     }
     Board->ShowRows(MoveTemp(Rows), Edited.bAlarmsFirst);
@@ -700,8 +829,9 @@ void UHypermonitorsScreenWindow::Arrange()
             Rows.Add(*Item);
     if (Rows.IsEmpty())
         return;
-    const auto *Screen = Cast<AHypermonitorsScreen>(mInteractObject);
-    TArray<FHypermonitorsTile> Next = HypermonitorsBoard::Arrange(Rows, Screen ? Screen->Grid : FIntPoint(4, 3));
+    FHypermonitorsShown Now;
+    Get(Now);
+    TArray<FHypermonitorsTile> Next = HypermonitorsBoard::Arrange(Rows, Now.Grid);
     for (FHypermonitorsTile &Tile : Next)
         if (const auto *Was = Tile.Kind != EHypermonitorsTile::Sensor ? nullptr : Old.FindByPredicate([&Tile](const FHypermonitorsTile &Each) { return Each.Kind == Tile.Kind && Each.Id == Tile.Id; }))
         {
@@ -711,38 +841,11 @@ void UHypermonitorsScreenWindow::Arrange()
     Board->Replace(MoveTemp(Next));
 }
 
-void UHypermonitorsScreenWindow::Poll()
+void UHypermonitorsScreenWindow::OnListed(bool bChanged)
 {
-    // One question at a time: a big list on a slow connection takes longer than a poll.
-    auto *Server = Remote();
-    if (!Server || bAsked)
-        return;
-    bAsked = true;
-    Server->Server_RequestDirectory();
-}
-
-void UHypermonitorsScreenWindow::OnDirectory()
-{
-    bAsked = false;
-    TMap<int32, FItem> Known;
-    for (const FItem &Item : All)
-        Known.Add(Item->Id, Item);
-    bool bChanged = !bListed;
-    bListed = true;
-    All.Reset();
-    if (const auto *Server = Remote())
-        for (const FHypermonitorsRow &Row : Server->Directory)
-        {
-            FItem Item = Known.FindRef(Row.Id);
-            bChanged |= !Item || Item->Network != Row.Network || Item->Name != Row.Name;
-            if (!Item)
-                Item = MakeShared<FHypermonitorsRow>();
-            *Item = Row; // the row's texts read it
-            All.Add(Item);
-        }
     ShowBoardRows();
     // Otherwise only values changed, and nothing moves under the player's cursor.
-    if (!bChanged && All.Num() == Known.Num())
+    if (!bChanged)
         return;
     FillNetworks(
         Edited.Network,
@@ -759,14 +862,13 @@ void UHypermonitorsScreenWindow::Fill()
 {
     if (!List)
         return;
-    const FString Search = SearchField ? SearchField->GetText().ToString().TrimStartAndEnd() : FString();
     TArray<FItem> First;
     First.SetNum(Picked.Num());
     TArray<TPair<FString, FItem>> Others;
     for (const FItem &Item : All)
     {
         const FString Name = HypermonitorsText::Name(Item->Name, Item->Reading).ToString();
-        if (!Search.IsEmpty() && !Name.Contains(Search) && !HypermonitorsText::NetworkName(Item->Network).ToString().Contains(Search))
+        if (!IsFound(*Item))
             continue;
         if (const int32 Place = IsBoard() ? INDEX_NONE : Picked.Find(Item->Id); Place != INDEX_NONE)
             First[Place] = Item;
@@ -796,7 +898,7 @@ void UHypermonitorsScreenWindow::Toggle(int32 Id)
         return;
     }
     // Not refilled: the row stays under the cursor, and its number shows its place.
-    if (!Picked.Remove(Id) && Picked.Num() < AHypermonitorsScreen::MaxRows)
+    if (!Picked.Remove(Id) && Picked.Num() < Most)
         Picked.Add(Id);
 }
 
@@ -813,12 +915,6 @@ void UHypermonitorsScreenWindow::Move(FItem Item, int32 By)
 TSharedRef<ITableRow> UHypermonitorsScreenWindow::MakeRow(FItem Item, const TSharedRef<STableViewBase> &Owner)
 {
     using namespace HypermonitorsUi;
-    static const FTableRowStyle RowStyle = [] {
-        FTableRowStyle V;
-        const FSlateNoResource None;
-        V.SetEvenRowBackgroundBrush(None).SetEvenRowBackgroundHoveredBrush(None).SetOddRowBackgroundBrush(None).SetOddRowBackgroundHoveredBrush(None);
-        return V;
-    }();
     const int32 Id = Item->Id;
     const auto IsPicked = [this, Id] { return IsBoard() ? Board->Has(Id) : Picked.Contains(Id); };
     const auto Arrow = [this, Item, IsPicked](const FText &Name, int32 By) {
@@ -827,27 +923,13 @@ TSharedRef<ITableRow> UHypermonitorsScreenWindow::MakeRow(FItem Item, const TSha
             return FReply::Handled();
         })];
     };
-    // The tick: the sensor's place on the screen.
-    const auto Number = SNew(SBox).WidthOverride(28).HeightOverride(24)[SNew(SBorder)
-                                                                          .BorderImage(FCoreStyle::Get().GetBrush(TEXT("GenericWhiteBox")))
-                                                                          .BorderBackgroundColor_Lambda([IsPicked] { return FSlateColor(IsPicked() ? Orange : Well); })
-                                                                          .Padding(FMargin(0))
-                                                                          .HAlign(HAlign_Center)
-                                                                          .VAlign(VAlign_Center)[SNew(STextBlock).Font(Font(13, true)).ColorAndOpacity(Well).Text_Lambda([this, Id] {
-                                                                              const int32 Place = IsBoard() ? INDEX_NONE : Picked.Find(Id);
-                                                                              return Place == INDEX_NONE ? FText::GetEmpty() : FText::AsNumber(Place + 1);
-                                                                          })]];
+    // Its place on the screen; and its network, where that isn't the one chosen above.
     const auto Texts =
-        SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)[Number] +
-                SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(TAttribute<FText>::CreateLambda([Item] { return HypermonitorsText::Name(Item->Name, Item->Reading); }), 14)] +
-                // Its network, where that isn't the one chosen above.
-                SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 0, 0)[Line(TAttribute<FText>::CreateLambda([this, Item] {
-                    return IsBoard() || Edited.bAllNetworks || Item->Network != Edited.Network ? HypermonitorsText::NetworkName(Item->Network) : FText::GetEmpty();
-                }), 12, TextMuted)] +
-                SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 0, 0)[Line(TAttribute<FText>::CreateLambda([Item] { return AlarmText(Item->Reading); }), 12, Red, true)] +
-                SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 6, 0)[SNew(STextBlock).Font(Font(14, true)).Text_Lambda([Item] {
-                    return Item->Reading.Kind == EHypermonitorsKind::None ? HypermonitorsText::Status(Item->Reading) : HypermonitorsText::Value(Item->Reading);
-                }).ColorAndOpacity_Lambda([Item] { return FSlateColor(Item->Reading.Alarm != EHypermonitorsAlarm::None ? Red : Item->Reading.Kind == EHypermonitorsKind::None ? TextMuted : Orange); })];
+        SNew(SHorizontalBox) +
+        SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)[WindowPlace(IsPicked, [this, Id] { return IsBoard() ? int32(INDEX_NONE) : Picked.Find(Id); })] +
+        SHorizontalBox::Slot().FillWidth(1)[WindowRow(Item, [this, Item] {
+            return IsBoard() || Edited.bAllNetworks || Item->Network != Edited.Network ? HypermonitorsText::NetworkName(Item->Network) : FText::GetEmpty();
+        })];
     const auto Click = [this, Id] { Toggle(Id); };
     TSharedRef<SWidget> Main = SNullWidget::NullWidget;
     if (IsBoard())
@@ -862,7 +944,7 @@ TSharedRef<ITableRow> UHypermonitorsScreenWindow::MakeRow(FItem Item, const TSha
             return FReply::Handled();
         })[Texts];
     return SNew(STableRow<FItem>, Owner)
-        .Style(&RowStyle)
+        .Style(&WindowRowStyle())
         .Padding(FMargin(0, 0, 0, 2))
         .ShowSelection(false)
             [SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1)[Main] +
@@ -872,12 +954,11 @@ TSharedRef<ITableRow> UHypermonitorsScreenWindow::MakeRow(FItem Item, const TSha
 
 bool UHypermonitorsScreenWindow::Apply()
 {
-    auto *Screen = Cast<AHypermonitorsScreen>(mInteractObject);
-    if (!Screen || !TitleField)
+    FHypermonitorsShown Now;
+    if (!Get(Now) || !TitleField)
         return true;
     Edited.Title = TitleField->GetText().ToString();
-    if (auto *Server = Remote())
-        Server->Server_ConfigureScreen(Screen, Edited, Picked, Board ? Board->GetTiles() : Screen->GetTiles());
+    Send(Edited, Picked, Board ? Board->GetTiles() : Now.Tiles);
     return true;
 }
 
@@ -885,10 +966,222 @@ void UHypermonitorsScreenWindow::ReleaseSlateResources(bool ReleaseChildren)
 {
     Super::ReleaseSlateResources(ReleaseChildren);
     TitleField.Reset();
-    SearchField.Reset();
     HeadingField.Reset();
-    List.Reset();
     Board.Reset();
     Lower.Reset();
     Inspector.Reset();
+}
+
+// --- The Handheld Monitor's windows ----------------------------------------------------------------------------------
+
+FText UHypermonitorsDashboardWindow::Title() const { return UFGItemDescriptor::GetItemName(UHypermonitorsHandheldDescriptor::StaticClass()); }
+
+bool UHypermonitorsDashboardWindow::Get(FHypermonitorsShown &Out) const
+{
+    const auto *Handheld = Cast<AHypermonitorsHandheld>(mInteractObject);
+    if (!Handheld)
+        return false;
+    Out = {Handheld->GetSettings(), Handheld->GetPicked(), Handheld->GetTiles(), Handheld->GetRows(), AHypermonitorsHandheld::Grid, FHypermonitorsFaces::HandheldArea, AHypermonitorsHandheld::MaxRows};
+    return true;
+}
+
+void UHypermonitorsDashboardWindow::Send(const FHypermonitorsScreenSettings &Settings, const TArray<int32> &NewPicked, const TArray<FHypermonitorsTile> &Tiles)
+{
+    if (auto *Server = Remote())
+        Server->Server_ConfigureHandheld(Settings, NewPicked, Tiles);
+}
+
+TSharedRef<SWidget> UHypermonitorsDashboardWindow::Footer()
+{
+    using namespace HypermonitorsUi;
+    // Saves first: nobody expects a look at a graph to undo their layout.
+    return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1)[Super::Footer()] +
+           SHorizontalBox::Slot().AutoWidth()[Surface(Action(NSLOCTEXT("Hypermonitors", "UiToGraphs", "Sensors and graphs"), [this] {
+                                                          Apply();
+                                                          return Swap(UHypermonitorsHandheldWindow::StaticClass());
+                                                      }),
+                                                      FSlateColor(PanelRaised), FMargin(0, 10, 14, 10))];
+}
+
+FText UHypermonitorsHandheldWindow::Title() const { return UFGItemDescriptor::GetItemName(UHypermonitorsHandheldDescriptor::StaticClass()); }
+
+TSharedRef<SWidget> UHypermonitorsHandheldWindow::Footer()
+{
+    using namespace HypermonitorsUi;
+    return Surface(SNew(SHorizontalBox) +
+                       SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                           [Line(FText::Format(NSLOCTEXT("Hypermonitors", "UiHandheldFooter", "{0} or Esc closes. Pinned sensors show on the device in your hand, up to {1}."), WindowUseKey(GetOwningPlayer()),
+                                               AHypermonitorsHandheld::MaxRows),
+                                 12, TextMuted)] +
+                       SHorizontalBox::Slot().AutoWidth()[Action(NSLOCTEXT("Hypermonitors", "UiDashboard", "Dashboard"), [this] { return Swap(UHypermonitorsDashboardWindow::StaticClass()); })],
+                   FSlateColor(PanelRaised), FMargin(14, 10));
+}
+
+TSharedRef<SWidget> UHypermonitorsHandheldWindow::Body()
+{
+    using namespace HypermonitorsUi;
+    if (const auto *Handheld = Cast<AHypermonitorsHandheld>(mInteractObject))
+        Pinned = Handheld->GetPinned();
+    bPinnedOnly = !Pinned.IsEmpty();
+    const auto Button = [](const TAttribute<FText> &Name, TFunction<void()> Do, TFunction<bool()> Is = nullptr) {
+        return SNew(SBox).Padding(FMargin(0, 0, 6, 6))[Action(
+            Name,
+            [Do] {
+                Do();
+                return FReply::Handled();
+            },
+            Is)];
+    };
+    const auto Left =
+        SNew(SVerticalBox) +
+        SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
+            [SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth()[Button(
+                                        TAttribute<FText>::CreateLambda([this] { return FText::Format(NSLOCTEXT("Hypermonitors", "UiPinnedCount", "Pinned ({0})"), Pinned.Num()); }),
+                                        [this] {
+                                            bPinnedOnly = true;
+                                            Fill();
+                                        },
+                                        [this] { return bPinnedOnly; })] +
+             SHorizontalBox::Slot().AutoWidth()[Button(
+                 AllNetworks(),
+                 [this] {
+                     bPinnedOnly = false;
+                     bAllNetworks = true;
+                     Fill();
+                 },
+                 [this] { return !bPinnedOnly && bAllNetworks; })] +
+             SHorizontalBox::Slot().FillWidth(1)[NetworkButtons()]] +
+        SVerticalBox::Slot().AutoHeight()[SensorList(500.f)];
+
+    const auto Read = [this] { return Selected ? Selected->Reading : FHypermonitorsReading(); };
+    const auto IsPinned = [this] { return Selected && Pinned.Contains(Selected->Id); };
+    const auto Right =
+        SNew(SVerticalBox) +
+        SVerticalBox::Slot().AutoHeight()[WindowLive([this, Read] { return HypermonitorsText::Name(Selected ? Selected->Name : FString(), Read()); }, Read)] +
+        SVerticalBox::Slot().AutoHeight().Padding(0, 8)[WindowHistory(Graph, Read, [this] { return Below >= 0.f || Above >= 0.f; }, 300.f)] +
+        SVerticalBox::Slot().AutoHeight()
+            [SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth()[Button(
+                                        TAttribute<FText>::CreateLambda([IsPinned] { return IsPinned() ? NSLOCTEXT("Hypermonitors", "UiUnpin", "Unpin") : NSLOCTEXT("Hypermonitors", "UiPin", "Pin to the device"); }),
+                                        [this] {
+                                            if (Selected)
+                                                Toggle(Selected->Id);
+                                        },
+                                        [IsPinned] { return !IsPinned(); })] +
+             SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center)
+                 [Line(TAttribute<FText>::CreateLambda([this] { return Selected ? HypermonitorsText::NetworkName(Selected->Network) : FText::GetEmpty(); }), 13, TextMuted)]];
+    OnDirectory(); // the last known list, until the new one arrives
+    bListed = !All.IsEmpty();
+    return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1)[Surface(Left, FSlateColor(PanelRaised), FMargin(14))] +
+           SHorizontalBox::Slot().FillWidth(1).Padding(8, 0, 0, 0)
+               [SNew(SBox).Visibility_Lambda([this] { return Selected ? EVisibility::Visible : EVisibility::Hidden; })[Surface(Right, FSlateColor(PanelRaised), FMargin(14))]];
+}
+
+void UHypermonitorsHandheldWindow::Poll()
+{
+    Super::Poll();
+    if (const auto *Handheld = Cast<AHypermonitorsHandheld>(mInteractObject))
+        Pinned = Handheld->GetPinned(); // what the server made of it: a full board takes no more
+    if (auto *Server = Remote(); Server && Selected)
+        Server->Server_RequestHistoryOf(Selected->Id);
+}
+
+void UHypermonitorsHandheldWindow::OnListed(bool bChanged)
+{
+    if (!bChanged)
+        return;
+    if (Selected && !All.Contains(Selected))
+        Selected.Reset();
+    FillNetworks(
+        Network,
+        [this](const FString &Name) {
+            bPinnedOnly = bAllNetworks = false;
+            Network = Name;
+            Fill();
+        },
+        [this](const FString &Name) { return !bPinnedOnly && !bAllNetworks && Network == Name; });
+    Fill();
+}
+
+void UHypermonitorsHandheldWindow::Fill()
+{
+    if (!List)
+        return;
+    TArray<TPair<FString, FItem>> Found;
+    for (const FItem &Item : All)
+        if (IsFound(*Item) && (bPinnedOnly ? Pinned.Contains(Item->Id) : bAllNetworks || Item->Network == Network))
+            Found.Emplace(HypermonitorsText::Name(Item->Name, Item->Reading).ToString(), Item);
+    Found.StableSort([this](const TPair<FString, FItem> &A, const TPair<FString, FItem> &B) {
+        if (bPinnedOnly)
+            return Pinned.Find(A.Value->Id) < Pinned.Find(B.Value->Id);
+        const bool bA = A.Value->Reading.Alarm != EHypermonitorsAlarm::None, bB = B.Value->Reading.Alarm != EHypermonitorsAlarm::None;
+        return bA != bB ? bA : A.Key < B.Key;
+    });
+    Shown.Reset();
+    for (const auto &Each : Found)
+        Shown.Add(Each.Value);
+    if (!Selected && Shown.Num())
+        Select(Shown[0]);
+    List->RequestListRefresh();
+}
+
+void UHypermonitorsHandheldWindow::Select(FItem Item)
+{
+    if (Selected == Item)
+        return;
+    Selected = Item;
+    Below = Above = -1.f;
+    if (Graph)
+        Graph->Show({}, Below, Above); // not another sensor's, until its own arrives
+    if (auto *Server = Remote())
+        Server->Server_RequestHistoryOf(Item->Id);
+}
+
+void UHypermonitorsHandheldWindow::OnHistoryOf(int32 Id, const TArray<float> &History, float InBelow, float InAbove)
+{
+    if (!Graph || !Selected || Selected->Id != Id)
+        return;
+    Below = InBelow;
+    Above = InAbove;
+    Graph->Show(History, Below, Above);
+}
+
+void UHypermonitorsHandheldWindow::Toggle(int32 Id)
+{
+    if (!Pinned.Remove(Id))
+    {
+        if (Pinned.Num() >= AHypermonitorsHandheld::MaxRows)
+            return;
+        Pinned.Add(Id);
+    }
+    if (auto *Server = Remote())
+        Server->Server_TogglePin(Id);
+    if (bPinnedOnly)
+        Fill();
+}
+
+TSharedRef<ITableRow> UHypermonitorsHandheldWindow::MakeRow(FItem Item, const TSharedRef<STableViewBase> &Owner)
+{
+    using namespace HypermonitorsUi;
+    const int32 Id = Item->Id;
+    // The box in front pins; the rest shows it on the right.
+    return SNew(STableRow<FItem>, Owner)
+        .Style(&WindowRowStyle())
+        .Padding(FMargin(0, 0, 0, 2))
+        .ShowSelection(false)
+            [SNew(SHorizontalBox) +
+             SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity(ButtonGrey).ContentPadding(FMargin(6, 5)).ToolTipText(NSLOCTEXT("Hypermonitors", "UiPin", "Pin to the device")).OnClicked_Lambda([this, Id] {
+                 Toggle(Id);
+                 return FReply::Handled();
+             })[WindowPlace([this, Id] { return Pinned.Contains(Id); }, [this, Id] { return Pinned.Find(Id); })]] +
+             SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0)
+                 [SNew(SButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity_Lambda([this, Item] { return FSlateColor(Selected == Item ? ButtonOrange : ButtonGrey); }).ContentPadding(FMargin(10, 2)).VAlign(VAlign_Center).OnClicked_Lambda([this, Item] {
+                     Select(Item);
+                     return FReply::Handled();
+                 })[WindowRow(Item, [this, Item] { return bPinnedOnly || bAllNetworks ? HypermonitorsText::NetworkName(Item->Network) : FText::GetEmpty(); })]]];
+}
+
+void UHypermonitorsHandheldWindow::ReleaseSlateResources(bool ReleaseChildren)
+{
+    Super::ReleaseSlateResources(ReleaseChildren);
+    Graph.Reset();
 }

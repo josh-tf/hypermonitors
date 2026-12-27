@@ -23,11 +23,13 @@
 #include "FGPipeSubsystem.h"
 #include "FGPowerCircuit.h"
 #include "FGPowerConnectionComponent.h"
+#include "FGPlayerState.h"
 #include "FGRecipe.h"
 #include "FGRecipeManager.h"
 #include "FGSchematicManager.h"
 #include "Hypermonitors.h"
 #include "HypermonitorsBoard.h"
+#include "HypermonitorsHandheld.h"
 #include "HypermonitorsHologram.h"
 #include "HypermonitorsStyle.h"
 #include "Misc/Paths.h"
@@ -861,6 +863,111 @@ struct FHypermonitorsSelfTest
         Sensor->Configure(Set);
         Sensor->Sample(.01f);
     }
+    /** The pins of a player who isn't really there. */
+    AFGPlayerState *Holder = nullptr;
+    TWeakObjectPtr<AHypermonitorsProbe> BeltProbe, BoxProbe, Loose;
+    void Handheld()
+    {
+        // A spawned one, as in the hand: the class defaults can be right while it has no pose.
+        auto *Held = World->SpawnActor<AHypermonitorsHandheld>();
+        const UClass *Scanner = LoadClass<AFGEquipment>(nullptr, TEXT("/Game/FactoryGame/Equipment/ObjectScanner/Equip_ObjectScanner.Equip_ObjectScanner_C"));
+        if (!Check(Held && Scanner, TEXT("a handheld and the Object Scanner to compare")))
+            return;
+        for (const FName Name : AHypermonitorsHandheld::HeldAs)
+        {
+            const FProperty *Property = AFGEquipment::StaticClass()->FindPropertyByName(Name);
+            Check(Property && Property->Identical_InContainer(Held, Scanner->GetDefaultObject()), FString::Printf(TEXT("a handheld's %s is the Object Scanner's"), *Name.ToString()));
+        }
+        const auto *Pose = CastField<FObjectPropertyBase>(AFGEquipment::StaticClass()->FindPropertyByName(TEXT("mIdlePoseAnimation")));
+        Check(Pose && Pose->GetObjectPropertyValue_InContainer(Held) && Held->mEquipMontage.Montages.Num() > 0, TEXT("a handheld has an idle pose and an equip animation"));
+        Check(Held->Model && Held->Model->GetStaticMesh() && Held->Model->GetMaterialIndex(TEXT("factory")) != INDEX_NONE && Held->Model->GetMaterialIndex(TEXT("light")) != INDEX_NONE,
+              TEXT("the handheld's model and its slots"));
+        Held->Destroy();
+        const TSubclassOf<UFGItemDescriptor> Item = UHypermonitorsHandheldDescriptor::StaticClass();
+        Check(UFGEquipmentDescriptor::GetEquipmentClass(Item) == AHypermonitorsHandheld::StaticClass(), TEXT("the handheld's item is the handheld"));
+        Check(UFGItemDescriptor::GetStackSize(Item) == 1, FString::Printf(TEXT("%d handhelds in a stack (want 1)"), UFGItemDescriptor::GetStackSize(Item)));
+        Check(UFGItemDescriptor::GetForm(Item) == EResourceForm::RF_SOLID, TEXT("the handheld goes in the inventory"));
+        Check(GetNameSafe(UFGItemDescriptor::GetItemMesh(Item)).Equals(TEXT("SM_HypermonitorsHandheldItem")), FString::Printf(TEXT("the handheld's item mesh is %s"), *GetNameSafe(UFGItemDescriptor::GetItemMesh(Item))));
+        Check(UFGItemDescriptor::GetSmallIcon(Item) != nullptr, TEXT("the handheld's icon"));
+        Check(UFGItemDescriptor::GetCategory(Item) != nullptr, TEXT("the handheld's category"));
+        const TSubclassOf<UFGRecipe> Recipe = UHypermonitorsHandheldRecipe::StaticClass();
+        const TArray<TSubclassOf<UObject>> Makers = UFGRecipe::GetProducedIn(Recipe);
+        Check(Makers.Num() == 1 && Makers[0] && Makers[0]->GetName().Contains(TEXT("Workshop")) && UFGRecipe::GetProducts(Recipe).Num() == 1 && UFGRecipe::GetIngredients(World, Recipe).Num() == 3,
+              TEXT("the handheld is made at the Equipment Workshop"));
+
+        // The dashboard. Loose, BeltProbe and BoxProbe are from Probes(), 100 s ago.
+        TArray<AHypermonitorsSensor *> Pins = Mod->PinsOf(Holder);
+        Check(Pins.Num() == 2 && Pins[0] == BeltProbe && Pins[1] == BoxProbe, FString::Printf(TEXT("%d pins, in order (want 2)"), Pins.Num()));
+        Check(!Loose.IsValid(), TEXT("a probe nobody scans or pinned goes away"));
+        if (Check(BeltProbe.IsValid() && BoxProbe.IsValid(), TEXT("pinned probes stay")))
+        {
+            Check(!Mod->GetSensors().Contains(BeltProbe.Get()) && Mod->Find(BeltProbe->SessionId) == BeltProbe && BeltProbe->IsHidden() && !BeltProbe->GetActorEnableCollision() && !BeltProbe->GetIsReplicated(),
+                  TEXT("a probe is on no network, unseen and not in the way"));
+            Near(BeltProbe.Get(), EHypermonitorsKind::Belt, OnFast->GetReading().Value, .1f, TEXT("a scanned belt, as its sensor"));
+            Near(BoxProbe.Get(), EHypermonitorsKind::Storage, OnBox->GetReading().Value, .05f, TEXT("a scanned container, as its sensor"));
+            Check(Mod->ReaderOf(OnFast->GetTarget()) == OnFast, TEXT("a scan uses the sensor a building has"));
+            Check(Mod->ReaderOf(Screen) == nullptr && Mod->ReaderOf(nullptr) == nullptr, TEXT("nothing to read on a screen, or nowhere"));
+            const FHypermonitorsScan OfBox = AHypermonitorsHandheld::Look(OnBox->GetTarget(), BoxProbe.Get());
+            Check(OfBox.Building == OnBox->GetTarget()->GetClass() && OfBox.Row.Reading.Kind == EHypermonitorsKind::Storage && OfBox.More.Num() == 2 && OfBox.More[0].Metric == EHypermonitorsMetric::Percent && !OfBox.bMeasuring,
+                  FString::Printf(TEXT("a scan of a container has %d more numbers (want 2)"), OfBox.More.Num()));
+            const FHypermonitorsScan OfScreen = AHypermonitorsHandheld::Look(Screen, nullptr);
+            Check(OfScreen.bScreen && OfScreen.Listed.Num() == FMath::Min(Screen->GetRows().Num(), AHypermonitorsHandheld::MaxRows), TEXT("a scan of a screen lists what is on it"));
+            Check(!AHypermonitorsHandheld::Look(nullptr, nullptr).Building && OfBox.DiffersFrom(OfScreen) && !OfBox.DiffersFrom(OfBox), TEXT("no scan, and scans that differ"));
+        }
+
+        FHypermonitorsScreenSettings Set;
+        Set.bAllNetworks = true;
+        Mod->Arrange(Holder, Set, {OnPipe->SessionId, OnFast->SessionId, OnPipe->SessionId, 999999});
+        Pins = Mod->PinsOf(Holder);
+        Check(Pins.Num() == 2 && Pins[0] == OnPipe && Pins[1] == OnFast, FString::Printf(TEXT("%d pins, each once (want 2)"), Pins.Num()));
+        const auto Listed = [&](int32 &More) {
+            const FHypermonitorsPins &Of = *Mod->DashboardOf(Holder);
+            double Sorted = -1000.;
+            return AHypermonitorsScreen::List(*Mod, Of.Settings, Of.Sensors, Of.Tiles, {}, Sorted, AHypermonitorsHandheld::MaxRows, More);
+        };
+        int32 More = 0;
+        TArray<FHypermonitorsRow> Rows = Listed(More);
+        Check(Rows.Num() == 2 && Rows[0].Id == OnPipe->SessionId && More == 0, TEXT("a handheld shows the pins"));
+        const FHypermonitorsSensorSettings Was = OnFast->GetSettings();
+        FHypermonitorsSensorSettings Low = Was;
+        Low.AlarmBelow = 100000.f;
+        OnFast->Configure(Low);
+        OnFast->Sample(.5f);
+        OnFast->Sample(.5f); // an alarm takes two
+        Rows = Listed(More);
+        Check(Rows.Num() == 2 && Rows[0].Id == OnFast->SessionId, TEXT("a pin in alarm goes first"));
+        OnFast->Configure(Was);
+        Check(Mod->TogglePin(Holder, OnPipe) && Mod->TogglePin(Holder, OnFast) && Mod->PinsOf(Holder).IsEmpty(), TEXT("pinning again takes it off"));
+        Rows = Listed(More);
+        Check(Rows.Num() == FMath::Min(Mod->GetSensors().Num(), AHypermonitorsHandheld::MaxRows) && Rows.Num() + More == Mod->GetSensors().Num(),
+              FString::Printf(TEXT("without pins it shows %d sensors and leaves out %d"), Rows.Num(), More));
+
+        // On a Board a pin is a tile.
+        Set.Layout = EHypermonitorsLayout::Board;
+        Mod->Arrange(Holder, Set, {OnPipe->SessionId}, {Tile(EHypermonitorsTile::Heading, 0, 0, 4, 1, 0, TEXT("Mine")), Tile(EHypermonitorsTile::Heading, 3, 0, 4, 1)});
+        const FHypermonitorsPins &Dash = *Mod->DashboardOf(Holder);
+        Check(Dash.Tiles.Num() == 1 && Mod->PinsOf(Holder).IsEmpty() && Dash.Sensors.Num() == 1, TEXT("a dashboard's board keeps the grid's rules, and the other layouts' pins"));
+        Check(Mod->TogglePin(Holder, OnFast) && Dash.Tiles.Num() == 2 && Dash.Tiles[1].Y == 1 && Mod->PinsOf(Holder).Num() == 1, TEXT("a pin takes a free place on the board"));
+        Rows = Listed(More);
+        Check(Rows.Num() == 1 && Rows[0].Id == OnFast->SessionId, TEXT("a board shows what is on it"));
+        Mod->Arrange(Holder, Set, {}, {Tile(EHypermonitorsTile::Heading, 0, 0, 4, 4)});
+        Check(!Mod->TogglePin(Holder, OnFast) && Mod->PinsOf(Holder).IsEmpty(), TEXT("no pin on a full board"));
+        Check(!Mod->TogglePin(nullptr, OnFast) && !Mod->TogglePin(Holder, nullptr) && Mod->PinsOf(nullptr).IsEmpty(), TEXT("no pin of nobody or nothing"));
+        if (BoxProbe.IsValid())
+            Mod->Arrange(Holder, Set, {BoxProbe->SessionId}); // or it would be gone before the save
+    }
+    /** Early: what they read is checked in Handheld. */
+    void Probes()
+    {
+        Holder = World->SpawnActor<AFGPlayerState>();
+        BeltProbe = Mod->Probe(OnFast->GetTarget());
+        BoxProbe = Mod->Probe(OnBox->GetTarget());
+        Loose = Mod->Probe(OnPole->GetTarget());
+        Check(BeltProbe.IsValid() && BoxProbe.IsValid() && Loose.IsValid() && Loose->GetReading().Kind == EHypermonitorsKind::Grid, TEXT("probes read a building at once"));
+        Check(BeltProbe.IsValid() && BeltProbe->IsCounting(), TEXT("a belt takes a while to count"));
+        Check(Mod->TogglePin(Holder, BeltProbe.Get()) && Mod->TogglePin(Holder, BoxProbe.Get()), TEXT("pin two buildings without a sensor"));
+    }
+
     void Choices()
     {
         using enum EHypermonitorsMetric;
@@ -955,6 +1062,13 @@ struct FHypermonitorsSelfTest
         Big.bOwnLook = true;
         Big.Look = EHypermonitorsFace::Sign;
         Screen->Configure(Shown, {OnSlow->SessionId, OnSmelter->SessionId}, {Tile(EHypermonitorsTile::Heading, 0, 0, 4, 1, 0, TEXT("Kept heading")), Big});
+        FHypermonitorsScreenSettings Own;
+        Own.Title = KeptTitle;
+        Own.Layout = EHypermonitorsLayout::TwoColumns;
+        TArray<int32> Ids = {OnSmelter->SessionId, OnSlow->SessionId};
+        if (Check(BoxProbe.IsValid(), TEXT("the container's probe is still there")))
+            Ids.Add(BoxProbe->SessionId);
+        Mod->Arrange(Holder, Own, Ids, {Tile(EHypermonitorsTile::Heading, 0, 0, 4, 1, 0, TEXT("Mine"))});
     }
     void Kept(AHypermonitorsSensor *Sensor)
     {
@@ -983,6 +1097,17 @@ struct FHypermonitorsSelfTest
         Check(OnSink != nullptr, TEXT("loaded: a sink's sensor"));
         const auto *Fuel = Mod->GetSensors().FindByPredicate([](const AHypermonitorsSensor *Each) { return Each->GetSettings().Name.Equals(TEXT("Kept fuel")); });
         Check(Fuel && (*Fuel)->GetSettings().Metric == EHypermonitorsMetric::FuelLeft, TEXT("loaded: what a sensor shows"));
+        TArray<AHypermonitorsSensor *> Pins;
+        FHypermonitorsPins Dash;
+        for (TActorIterator<AFGPlayerState> It(World); It && Pins.IsEmpty(); ++It)
+        {
+            Pins = Mod->PinsOf(*It);
+            Dash = *Mod->DashboardOf(*It);
+        }
+        Check(Pins.Num() == 3 && Pins[1] == Sensor, FString::Printf(TEXT("loaded: %d of a player's pins, in order (want 3)"), Pins.Num()));
+        Check(Pins.Num() == 3 && Pins[2]->IsA<AHypermonitorsProbe>() && Pins[2]->IsHidden() && Pins[2]->GetReading().Kind == EHypermonitorsKind::Storage && !Mod->GetSensors().Contains(Pins[2]),
+              TEXT("loaded: a building pinned without a sensor"));
+        Check(Dash.Settings.Title.Equals(KeptTitle) && Dash.Settings.Layout == EHypermonitorsLayout::TwoColumns && Dash.Tiles.Num() == 1, TEXT("loaded: a dashboard's settings and board"));
         Later(40.f, [this, Sensor] {
             if (OnSink)
                 SinkReads(TEXT("loaded: the sink"));
@@ -1006,10 +1131,12 @@ struct FHypermonitorsSelfTest
             return Test->Finish();
         Test->Screens();
         Test->BuildPorts();
+        Test->Probes();
         // Machines average over the last minute or so.
         Test->Later(100.f, [Test] {
             Test->Readings();
             Test->Choices();
+            Test->Handheld();
             Test->Ports();
             Test->Placing();
             Test->Speed();

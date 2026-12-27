@@ -115,6 +115,23 @@ TSharedRef<SWidget> FHypermonitorsFaces::RowLine(const FHypermonitorsRow &Row, b
                    FSlateColor(bAlarm ? Hex(TEXT("7A1E15")) : bShaded ? Hex(TEXT("23262A")) : Hex(TEXT("17191C"))), FMargin(12, 0));
 }
 
+TSharedRef<SWidget> FHypermonitorsFaces::HandheldRow(const FHypermonitorsRow &Row, bool bShaded)
+{
+    using namespace HypermonitorsUi;
+    const FHypermonitorsReading &Of = Row.Reading;
+    const bool bAlarm = Of.Alarm != EHypermonitorsAlarm::None, bNothing = Of.Kind == EHypermonitorsKind::None;
+    const auto Lines = SNew(SVerticalBox) +
+                       SVerticalBox::Slot().FillHeight(1).VAlign(VAlign_Center)
+                           [SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(HypermonitorsText::Name(Row.Name, Of), 32)] +
+                            SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14, 0, 0, 0)
+                                [Line(bNothing || Of.IsOut() ? HypermonitorsText::Status(Of) : HypermonitorsText::Value(Of), 36, bNothing ? TextMuted : FLinearColor::White, true)]];
+    if (Of.Share() >= 0.f)
+        Lines->AddSlot().AutoHeight().Padding(0, 0, 0, 7)[Bar(Of.Share(), BarColor(Of), 11)];
+    return Surface(SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(8)[Surface(SNullWidget::NullWidget, FSlateColor(StatusColor(Of)), FMargin(0))]] +
+                       SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12, 0)[Icon(Of, 60)] + SHorizontalBox::Slot().FillWidth(1)[Lines],
+                   FSlateColor(bAlarm ? Hex(TEXT("7A1E15")) : bShaded ? Hex(TEXT("23262A")) : Hex(TEXT("17191C"))), FMargin(0, 0, 14, 0));
+}
+
 TSharedRef<SWidget> FHypermonitorsFaces::Total(const FHypermonitorsRow &Row, double Scale)
 {
     using namespace HypermonitorsUi;
@@ -142,6 +159,8 @@ TSharedRef<SWidget> FHypermonitorsFaces::Table(const HypermonitorsUi::FPage &Fit
 
 double FHypermonitorsFaces::PixelsPerCm(const FVector2D &SizeCm)
 {
+    if (SizeCm.X < 50.) // the Handheld Monitor
+        return 60.;
     // A monitor (140 cm wide) is read from nearer than a screen; and the biggest screens' textures stay under 4,000 across.
     return SizeCm.X <= 200. ? 4. : FMath::Min(2.5, 3950. / SizeCm.X);
 }

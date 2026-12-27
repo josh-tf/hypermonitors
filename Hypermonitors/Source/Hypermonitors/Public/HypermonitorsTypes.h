@@ -293,6 +293,41 @@ struct HYPERMONITORS_API FHypermonitorsRow
     /** Only on screens, for a graph. */
     UPROPERTY()
     TArray<float> History;
+    /** Something to send and redraw. */
+    bool DiffersFrom(const FHypermonitorsRow &Other) const;
+    static bool Differ(const TArray<FHypermonitorsRow> &A, const TArray<FHypermonitorsRow> &B);
+};
+
+/** What a Handheld Monitor was pointed at. */
+USTRUCT()
+struct HYPERMONITORS_API FHypermonitorsScan
+{
+    GENERATED_BODY()
+    /** None: it isn't scanning. */
+    UPROPERTY()
+    TSubclassOf<AFGBuildable> Building;
+    /** What it reads. Kind None: there is nothing to read. */
+    UPROPERTY()
+    FHypermonitorsRow Row;
+    /** Its other numbers. */
+    UPROPERTY()
+    TArray<FHypermonitorsReading> More;
+    /** Of a screen: its title and what it lists. */
+    UPROPERTY()
+    bool bScreen = false;
+    UPROPERTY()
+    FHypermonitorsScreenSettings Screen;
+    UPROPERTY()
+    TArray<FHypermonitorsRow> Listed;
+    /** Still counting: a belt's first seconds. */
+    UPROPERTY()
+    bool bMeasuring = false;
+    UPROPERTY()
+    bool bPinned = false;
+    /** It couldn't be pinned: no room left. */
+    UPROPERTY()
+    bool bFull = false;
+    bool DiffersFrom(const FHypermonitorsScan &Other) const;
 };
 
 UCLASS()
