@@ -2,7 +2,7 @@
 
 ![Hypermonitors](docs/media/banner.png)
 
-An unofficial [Satisfactory](https://www.satisfactorygame.com/) mod that shows what your factory is doing. Put a monitor on a belt, pipe, machine, storage container, drone port or power pole and read its flow, stock or power on the spot, as numbers or a graph. Build a screen and it lists all of them in one place, with alarms for the lines that need you. The Handheld Monitor brings them with you.
+An unofficial [Satisfactory](https://www.satisfactorygame.com/) mod: live monitoring for belts, pipes, machines and power. Put a monitor on a belt, pipe, machine, storage container, drone port or power pole and read its flow, stock or power on the spot, as numbers or a graph. Build a screen and it lists all of them in one place, with alarms for the lines that need you. The Handheld Monitor brings them with you.
 
 Built for Satisfactory 1.2.6 (CL520140) with SML 3.12.1. Windows client, plus Windows and Linux dedicated servers. In beta.
 
@@ -141,6 +141,8 @@ Use the same mod version on host and clients, and keep a backup of saves you tes
 Hypermonitors follows your game's language: English and 12 more. They are machine translations, so corrections are welcome. See [translations](translations/README.md).
 
 ## See also
+
+Hypermonitors is part of **[the Hyper series](https://github.com/josh-tf/hyper-series)**. That page shows all the mods and how they work together.
 
 - **[Hyperbelt](https://ficsit.app/mod/Hyperbelt)** ([GitHub](https://github.com/josh-tf/hyperbelt)): six tiers of belt and lift plus the Flux, up to 240,000 items a minute.
 - **[Hyperpipes](https://ficsit.app/mod/Hyperpipes)** ([GitHub](https://github.com/josh-tf/hyperpipes)): six tiers of pipe plus the Flux, up to 60,000 m³ of fluid a minute.
