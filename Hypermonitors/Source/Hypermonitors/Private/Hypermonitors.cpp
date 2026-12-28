@@ -228,7 +228,7 @@ UHypermonitorsHyperCategory::UHypermonitorsHyperCategory()
 UHypermonitorsSubCategory::UHypermonitorsSubCategory()
 {
     mDisplayName = NSLOCTEXT("Hypermonitors", "Section", "Hypermonitors");
-    mMenuPriority = 6.f;
+    mMenuPriority = 60.f; // after Hyperdrones' (50, 51), before Hypermachines' sink (70)
 }
 
 UHypermonitorsConfig::UHypermonitorsConfig()
