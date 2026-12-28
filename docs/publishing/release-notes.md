@@ -1,27 +1,24 @@
-# Hypermonitors 0.4.0
+# Hypermonitors 0.5.0
 
-A Handheld Monitor: your whole factory in your hand. Beta: keep a backup of your saves.
-
-![The Handheld Monitor scanning a container, showing a dashboard, and with a sensor in alarm and its light red](https://raw.githubusercontent.com/josh-tf/hypermonitors/v0.4.0/docs/media/lineup-handheld.png)
+As many sensors on a screen as you like. Beta: keep a backup of your saves.
 
 ## New
 
-- **Handheld Monitor:** read your factory from anywhere on the map. Make it at the Equipment Workshop from 4 Reinforced Iron Plate, 5 Copper Sheet and 10 Cable. If you have already researched Monitor Screens, you have it.
-- **Point and scan:** primary fire reads the machine, belt, pipe, container, generator, power pole, sensor or screen you point at, up to 100 m away. No sensor needed.
-- **Pin it:** Reload (R) puts what you scanned on your dashboard, or takes it off.
-- **Your dashboard, your layout:** secondary fire opens the panel. Pick the sensors and their order, and show them as a list, two columns, tiles or a board you lay out yourself. The last 10 minutes of every sensor are in there too.
-- **Alarms come with you:** a sensor in alarm goes to the top and turns the handheld's light red.
+- **No limit on sensors per screen:** it was 96. Every sensor set to show a graph now gets one, too.
+- **Per page:** set how many sensors a screen shows at a time. With 100 sensors and 10 per page, it goes through 10 pages. Leave it blank and the screen fits as many as it can.
+- **Seconds per page:** set how long each page stays up. It was always 8 seconds.
+- **Hyperstorage tanks:** put a monitor or sensor on a [Hyperstorage](https://github.com/josh-tf/hyperstorage) fluid tank to see how full it is, what is in it and how fast that changes. Needs Hyperstorage 0.2.0.
 
-Your dashboard is saved with you, not the device, so losing it loses nothing.
+## Changed
 
-## Fixed
-
-- **Recipe and research changes from other mods:** Hypermonitors set its own costs after ContentLib had applied its patches, so yours were overwritten. They now stay.
+- **Handheld Monitor:** its dashboard shows up to 50 sensors, up from 24.
+- **Monitors on the side of a machine** stand in front of ribs, rails and pipes, up to 1 m out, so nothing cuts through them. Monitors you have already placed stay where they are.
+- **Less network traffic:** only readings that changed are sent, and long lists only go to players near the screen.
 
 The new text is in English and 12 more languages. The translations are AI-made, so some lines may sound wrong. Fixes are welcome: see [Help translate](https://github.com/josh-tf/hypermonitors#help-translate).
 
 ## Install
 
-Download the zip for your platform (`Hypermonitors-0.4.0-Windows.zip`, `-WindowsServer.zip` or `-LinuxServer.zip`) and extract it into `FactoryGame/Mods/Hypermonitors`. `Hypermonitors-0.4.0.zip` holds all three, for mod managers. It isn't on ficsit.app yet.
+Download the zip for your platform (`Hypermonitors-0.5.0-Windows.zip`, `-WindowsServer.zip` or `-LinuxServer.zip`) and extract it into `FactoryGame/Mods/Hypermonitors`. `Hypermonitors-0.5.0.zip` holds all three, for mod managers. It isn't on ficsit.app yet.
 
 Built for Satisfactory 1.2.6 with SML 3.12.1. Use the same mod version on the server and every client.

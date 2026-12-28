@@ -810,6 +810,13 @@ struct FHypermonitorsSelfTest
         Last->Configure({}, Ids);
         Check(Last->GetPicked() == Ids && Last->GetRows().Num() == 108, FString::Printf(TEXT("%d of 108 picked sensors shown"), Last->GetRows().Num()));
         Check(Last->Parts.Num() == 2 && !Tail.IsValid(), FString::Printf(TEXT("a shorter list has %d more parts (want 2)"), Last->Parts.Num()));
+        FHypermonitorsScreenSettings AsPicked;
+        AsPicked.bAlarmsFirst = false;
+        Last->Configure(AsPicked, Ids);
+        const bool bWas = Last->bInAlarm;
+        CastChecked<AHypermonitorsSensor>(Many[107])->Reading.Alarm = EHypermonitorsAlarm::High;
+        Last->Rebuild();
+        Check(!bWas && Last->bInAlarm && Last->Parts[1]->Rows.Last().Reading.Alarm == EHypermonitorsAlarm::High, TEXT("an alarm in the last part lights the frame"));
         const TWeakObjectPtr<AHypermonitorsRows> Part = Last->Parts[0];
         const FVector At = Last->GetActorLocation();
         Check(Part->IsNetRelevantFor(nullptr, nullptr, At + FVector(0., 1000., 0.)) && !Part->IsNetRelevantFor(nullptr, nullptr, At + FVector(0., 50000., 0.)), TEXT("only players near a screen are sent its rows"));

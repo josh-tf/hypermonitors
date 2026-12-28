@@ -233,6 +233,8 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     FIntPoint Grid = FIntPoint(4, 3);
     /** Rows in one network message: with the longest names and a graph each, well under the engine's 64 KB. More go in Parts. */
     static constexpr int32 RowsPerPart = 50;
+    /** Most sensors picked by hand: their ids go in one array, and the engine sends at most 2,048 of anything. A network's can be more. */
+    static constexpr int32 MaxPicked = 2000;
     /** cm from which its display is drawn. */
     float Range() const { return float(Size.X * 15.); }
     /** Sorted by numbers, rows trade places this often at most, or they would dance. */
@@ -268,6 +270,9 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     /** All of them, on server and clients. */
     UPROPERTY()
     TArray<FHypermonitorsRow> Rows;
+    /** Any of Rows. Clients far away don't have them all, but do see the frame's light. */
+    UPROPERTY(ReplicatedUsing = OnRep_Shown)
+    bool bInAlarm = false;
     /** The first RowsPerPart, and the rest. */
     UPROPERTY(ReplicatedUsing = OnRep_Sent)
     TArray<FHypermonitorsRow> Sent;
