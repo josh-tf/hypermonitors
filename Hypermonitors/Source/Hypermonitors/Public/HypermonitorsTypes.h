@@ -271,6 +271,13 @@ struct HYPERMONITORS_API FHypermonitorsScreenSettings
     EHypermonitorsLayout Layout = EHypermonitorsLayout::Auto;
     UPROPERTY(SaveGame)
     EHypermonitorsSort Sort = EHypermonitorsSort::Name;
+    /** Sensors a page, where that many fit; 0: as many as fit. Not on a Board or the Handheld Monitor. */
+    UPROPERTY(SaveGame)
+    int32 PerPage = 0;
+    /** How long a page stays. */
+    UPROPERTY(SaveGame)
+    int32 PageSeconds = DefaultPageSeconds;
+    static constexpr int32 DefaultPageSeconds = 8;
     void Clean();
 };
 
@@ -296,6 +303,8 @@ struct HYPERMONITORS_API FHypermonitorsRow
     /** Something to send and redraw. */
     bool DiffersFrom(const FHypermonitorsRow &Other) const;
     static bool Differ(const TArray<FHypermonitorsRow> &A, const TArray<FHypermonitorsRow> &B);
+    /** Puts back the rows that hardly changed, or one that did would send the small changes of all the others along. */
+    static void Settle(TArray<FHypermonitorsRow> &Now, const TArray<FHypermonitorsRow> &Old);
 };
 
 /** What a Handheld Monitor was pointed at. */

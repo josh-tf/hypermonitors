@@ -165,7 +165,7 @@ class HYPERMONITORS_API UHypermonitorsScreenWindow : public UHypermonitorsListWi
     TSharedPtr<class SHypermonitorsBoard> Board;
     TSharedPtr<class SBox> Lower, Inspector;
     TSharedPtr<SEditableTextBox> HeadingField;
-    TSharedPtr<SEditableTextBox> TitleField;
+    TSharedPtr<SEditableTextBox> TitleField, PerPageField, SecondsField;
 };
 
 /** The Handheld Monitor's dashboard, set up as a screen is. */

@@ -18,7 +18,6 @@
 
 namespace
 {
-constexpr double DisplayPageSeconds = 8.;
 constexpr float DisplayCheckSeconds = .5f;
 constexpr int32 TotalLines = 3, HandheldRows = 5;
 
@@ -71,7 +70,7 @@ void UHypermonitorsDisplay::ShowSensor(const FString &Name, const FHypermonitors
 }
 
 void UHypermonitorsDisplay::ShowScreen(const FHypermonitorsScreenSettings &InSettings, const TArray<FHypermonitorsRow> &InRows, int32 InRowsPerColumn, int32 InColumns,
-                                       const TArray<FHypermonitorsTile> &InTiles, const FIntPoint &InGrid, int32 InLeftOut)
+                                       const TArray<FHypermonitorsTile> &InTiles, const FIntPoint &InGrid)
 {
     bScreen = true;
     Settings = InSettings;
@@ -80,7 +79,6 @@ void UHypermonitorsDisplay::ShowScreen(const FHypermonitorsScreenSettings &InSet
     Columns = InColumns;
     Tiles = InTiles;
     Grid = InGrid;
-    LeftOut = InLeftOut;
     Redraw();
 }
 
@@ -135,7 +133,7 @@ void UHypermonitorsDisplay::Check()
         --IconRedraws; // not for ever: texture memory can be full
         Redraw();
     }
-    else if (bNear && bScreen && Pages > 1 && World->GetTimeSeconds() - PageAt >= DisplayPageSeconds)
+    else if (bNear && bScreen && Pages > 1 && World->GetTimeSeconds() - PageAt >= Settings.PageSeconds)
     {
         ++Page; // the faces wrap it
         PageAt = World->GetTimeSeconds();
@@ -216,8 +214,6 @@ TSharedRef<SWidget> UHypermonitorsDisplay::ScreenFace()
             [Surface(Line(FText::Format(NSLOCTEXT("Hypermonitors", "UiAlarms", "{0} in alarm"), Alarms), 25, FLinearColor::White, true), FSlateColor(Red), FMargin(14, 2))];
     if (!Settings.Title.IsEmpty())
         Title->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0, 0, 0)[Line(Network, 25, TextMuted)];
-    if (LeftOut > 0) // more than a screen is sent
-        Title->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0, 0, 0)[Line(FText::Format(NSLOCTEXT("Hypermonitors", "UiMoreTotals", "+{0} more"), LeftOut), 25, Amber, true)];
     const auto Lines = SNew(SVerticalBox);
     const TSharedRef<SWidget> Top = Surface(Title, FSlateColor(Hex(TEXT("2B2E33"))), FMargin(18, 6));
     const FVector2D Size = GetDrawSize();
@@ -274,15 +270,17 @@ TSharedRef<SWidget> UHypermonitorsDisplay::ScreenFace()
     for (const FHypermonitorsRow &Row : Rows)
         NameWidth = FMath::Max(NameWidth, double(Measure->Measure(HypermonitorsText::Name(Row.Name, Row.Reading), Font(25)).X));
     const double Height = Size.Y - (bTitle ? NaturalHeight(Top) + 5. : 0.) - 16.;
-    const FPage Fit = FitPage(Settings.Layout, Rows.Num(), FVector2D(Size.X - 24., Height - NaturalHeight(Bottom)), FVector2D(FMath::Clamp(560. + NameWidth, 620., 900.), Height / RowsPerColumn));
-    Pages = FMath::Max(1, FMath::DivideAndRoundUp(Rows.Num(), Fit.Rows * Fit.Columns));
+    int32 Shows = 0; // a page
+    const FPage Fit = FitPage(Settings.Layout, Rows.Num(), FVector2D(Size.X - 24., Height - NaturalHeight(Bottom)), FVector2D(FMath::Clamp(560. + NameWidth, 620., 900.), Height / RowsPerColumn), Settings.PerPage, Shows);
+    Pages = FMath::Max(1, FMath::DivideAndRoundUp(Rows.Num(), Shows));
     Page %= Pages;
     if (Pages > 1)
         Title->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(20, 0, 0, 0)
             [Line(FText::Format(NSLOCTEXT("Hypermonitors", "UiPage", "{0}/{1}"), Page + 1, Pages), 28, TextPrimary, true)];
 
-    Lines->AddSlot().FillHeight(1).Padding(12, 10, 12, 6)[FHypermonitorsFaces::Table(Fit, Page, [&](int32 At, int32 Slot) -> TSharedRef<SWidget> {
-        return !Rows.IsValidIndex(At) ? SNullWidget::NullWidget : Fit.bTiles ? Faces->Sensor(Rows[At], Fit.Scale) : Faces->RowLine(Rows[At], Slot % 2 == 1, Fit.Scale, Settings.bAllNetworks);
+    Lines->AddSlot().FillHeight(1).Padding(12, 10, 12, 6)[FHypermonitorsFaces::Table(Fit, 0, [&](int32 Place, int32 Slot) -> TSharedRef<SWidget> {
+        const int32 At = Page * Shows + Place;
+        return Place >= Shows || !Rows.IsValidIndex(At) ? SNullWidget::NullWidget : Fit.bTiles ? Faces->Sensor(Rows[At], Fit.Scale) : Faces->RowLine(Rows[At], Slot % 2 == 1, Fit.Scale, Settings.bAllNetworks);
     })];
     Lines->AddSlot().AutoHeight()[Bottom];
     return Surface(Lines, FSlateColor(Face), FMargin(0));

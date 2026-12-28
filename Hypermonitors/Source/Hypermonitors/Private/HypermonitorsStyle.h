@@ -186,6 +186,19 @@ inline FPage FitPage(EHypermonitorsLayout Layout, int32 Count, const FVector2D &
         Try(Tile, 1, FMath::Max(1, int32(Area.X / (Tile.X * SmallestTile))), SmallestTile, 3.5, true);
     return Best;
 }
+/** The same for at most PerPage a page, if that many fit; 0 is no limit. OutShows: how many a page shows. */
+inline FPage FitPage(EHypermonitorsLayout Layout, int32 Count, const FVector2D &Area, const FVector2D &Row, int32 PerPage, int32 &OutShows)
+{
+    if (PerPage > 0 && PerPage < Count)
+        if (const FPage Asked = FitPage(Layout, PerPage, Area, Row); Asked.Rows * Asked.Columns >= PerPage)
+        {
+            OutShows = PerPage;
+            return Asked;
+        }
+    const FPage Best = FitPage(Layout, Count, Area, Row);
+    OutShows = Best.Rows * Best.Columns;
+    return Best;
+}
 
 /** A typed alarm: "1,200", "1 200", "0.5", "0,5". Blank is off (-1). False when it can't be read; the self-test covers it.
  *  A comma or point is a thousands separator when three digits follow and the number doesn't start with 0. */

@@ -756,6 +756,11 @@ msgid "Type a number from 0 up, or leave it blank for no alarm."
 msgstr "Gib eine Zahl ab 0 ein oder lass das Feld leer, wenn du keinen Alarm willst."
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNotAPage"
+msgid "Type a number, or leave it blank."
+msgstr "Gib eine Zahl ein oder lass das Feld leer."
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiNow"
 msgid "Now"
 msgstr "Jetzt"
@@ -774,6 +779,16 @@ msgstr "Summen unten"
 msgctxt "Hypermonitors,UiPage"
 msgid "{0}/{1}"
 msgstr "{0}/{1}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPageSeconds"
+msgid "SECONDS PER PAGE"
+msgstr "SEKUNDEN PRO SEITE"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPerPage"
+msgid "PER PAGE"
+msgstr "PRO SEITE"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiPickMost"

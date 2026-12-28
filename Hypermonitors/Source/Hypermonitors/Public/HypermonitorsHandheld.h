@@ -37,7 +37,8 @@ class HYPERMONITORS_API AHypermonitorsHandheld : public AFGEquipment
     const FHypermonitorsScreenSettings &GetSettings() const { return Settings; }
     const TArray<FHypermonitorsTile> &GetTiles() const { return Tiles; }
     const TArray<FHypermonitorsRow> &GetRows() const { return Rows; }
-    static constexpr int32 MaxRows = 24;
+    /** As many as fit in one network message (AHypermonitorsScreen::RowsPerPart); 10 pages. */
+    static constexpr int32 MaxRows = 50;
     static constexpr double ScanSeconds = 12.;
     static constexpr float ScanRange = 10000.f; // cm
     /** The Board layout's places across and down. */

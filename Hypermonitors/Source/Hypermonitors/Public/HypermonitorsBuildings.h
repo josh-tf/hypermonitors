@@ -164,6 +164,26 @@ class HYPERMONITORS_API AHypermonitorsProbe : public AHypermonitorsSensor
     double LostAt = 0.; // when its building went; 0 while it is there
 };
 
+/** Some of a long list's rows, on their way to clients: all of an actor goes in one message, which the engine caps at 64 KB. Unseen,
+ *  owned by its screen, made by the server while the list needs it, and never saved. */
+UCLASS(NotBlueprintable)
+class HYPERMONITORS_API AHypermonitorsRows : public AActor
+{
+    GENERATED_BODY()
+  public:
+    AHypermonitorsRows();
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
+    /** Players who can read the screen. */
+    virtual bool IsNetRelevantFor(const AActor *RealViewer, const AActor *ViewTarget, const FVector &SrcLocation) const override;
+    virtual void OnRep_Owner() override { OnRep_Rows(); }
+    UPROPERTY(ReplicatedUsing = OnRep_Rows)
+    TArray<FHypermonitorsRow> Rows;
+
+  private:
+    UFUNCTION()
+    void OnRep_Rows();
+};
+
 /** Lists sensors. */
 UCLASS()
 class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
@@ -211,21 +231,31 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     int32 RowsPerColumn = 9, Columns = 1;
     /** The Board layout's places across and down. */
     FIntPoint Grid = FIntPoint(4, 3);
-    /** Most rows ever sent. */
-    static constexpr int32 MaxRows = 96;
-    // ponytail: only the first rows send their graph, a quarter of a kB each every 10 s; later ones show the reading.
-    static constexpr int32 MaxGraphs = 32;
+    /** Rows in one network message: with the longest names and a graph each, well under the engine's 64 KB. More go in Parts. */
+    static constexpr int32 RowsPerPart = 50;
+    /** cm from which its display is drawn. */
+    float Range() const { return float(Size.X * 15.); }
     /** Sorted by numbers, rows trade places this often at most, or they would dance. */
     static constexpr double SortSeconds = 10.;
 
   protected:
     friend struct FHypermonitorsSelfTest;
+    friend class AHypermonitorsRows;
+    /** Client: Rows from what has arrived. */
+    void Gather();
+    /** Once, when a list's parts arrive together. */
+    void GatherSoon();
+    bool bGathering = false;
+    /** Server: Rows into Sent and Parts. */
+    void Split();
     /** For the other sizes' constructors. */
     void Shape(const TCHAR *Model, const FVector2D &InSize, int32 InRowsPerColumn, int32 InColumns, const FIntPoint &InGrid);
     static void SortShown(TArray<const AHypermonitorsSensor *> &Shown, const FHypermonitorsScreenSettings &Settings, const TArray<FHypermonitorsRow> &Old, double Now, double &SortedAt);
     void Refresh();
     UFUNCTION()
     void OnRep_Shown() { Refresh(); }
+    UFUNCTION()
+    void OnRep_Sent() { GatherSoon(); }
     UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shown)
     bool bStanding = false;
     UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shown)
@@ -235,14 +265,17 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     TArray<TObjectPtr<AHypermonitorsSensor>> Picked;
     UPROPERTY(Replicated)
     TArray<int32> PickedIds;
-    UPROPERTY(ReplicatedUsing = OnRep_Shown)
+    /** All of them, on server and clients. */
+    UPROPERTY()
     TArray<FHypermonitorsRow> Rows;
+    /** The first RowsPerPart, and the rest. */
+    UPROPERTY(ReplicatedUsing = OnRep_Sent)
+    TArray<FHypermonitorsRow> Sent;
+    UPROPERTY(Transient, ReplicatedUsing = OnRep_Sent)
+    TArray<TObjectPtr<AHypermonitorsRows>> Parts;
     /** The Board layout; kept while another one is chosen. */
     UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shown)
     TArray<FHypermonitorsTile> Tiles;
-    /** Sensors past MaxRows. */
-    UPROPERTY(ReplicatedUsing = OnRep_Shown)
-    int32 LeftOut = 0;
     double SortedAt = -SortSeconds;
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> Frame;

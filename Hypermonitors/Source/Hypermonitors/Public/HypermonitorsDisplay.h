@@ -18,7 +18,7 @@ class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
     /** History and the alarms are for a graph. */
     void ShowSensor(const FString &Name, const FHypermonitorsReading &Reading, EHypermonitorsFace Style, const TArray<float> &History, const FHypermonitorsSensorSettings &Alarms);
     void ShowScreen(const FHypermonitorsScreenSettings &Settings, const TArray<FHypermonitorsRow> &Rows, int32 RowsPerColumn, int32 Columns,
-                    const TArray<FHypermonitorsTile> &Tiles, const FIntPoint &Grid, int32 LeftOut);
+                    const TArray<FHypermonitorsTile> &Tiles, const FIntPoint &Grid);
     /** The Handheld Monitor's: few and big, as it is small. Pinned: how many of the player's own. Scan goes before the rest. */
     void ShowHandheld(const FHypermonitorsScreenSettings &Settings, const TArray<FHypermonitorsRow> &Rows, const TArray<FHypermonitorsTile> &Tiles, const FIntPoint &Grid, int32 Pinned, int32 LeftOut,
                       const FHypermonitorsScan &Scan);

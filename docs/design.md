@@ -9,7 +9,7 @@ Shows what belts, pipes, machines and the power grid are doing: on the spot, and
 | `AHypermonitorsSensor` | Sensor | Small puck with a status light. Same readings, no panel. |
 | `AHypermonitorsScreen` | Monitor Screen | 4 x 3 m, up to 9 rows. Wall or floor. |
 | `AHypermonitorsLargeScreen` | Large Monitor Screen | 8 x 4 m, up to 2 columns of 12 rows. Wall or floor. |
-| `AHypermonitorsHugeScreen` | Huge Monitor Screen | 16 x 8 m, up to 4 columns of 24 rows, so all 96 on one page. |
+| `AHypermonitorsHugeScreen` | Huge Monitor Screen | 16 x 8 m, up to 4 columns of 24 rows, so 96 on one page, or 120 a little smaller. |
 | `AHypermonitorsGiantScreen` | Giant Monitor Screen | 32 x 16 m, the Huge one's face twice as big. |
 | `AHypermonitorsStripScreen` | Strip Monitor Screen | 8 x 1 m, no title or totals. |
 | `AHypermonitorsHandheld` | Handheld Monitor | Equipment, not a building: a 15 x 10 cm screen in the hand. |
@@ -39,8 +39,8 @@ Drone ports: the sensor counts itself, from the cargo of the docked drone betwee
 numbers are of the port a drone is paired with now, which Hyperdrones changes every trip; they only fill in until two visits are seen.
 Sensors attach to ports, not to drones, as a drone is no building.
 
-A display is a reading, a graph or one big number (`EHypermonitorsFace`), on screens' tiles too. Screens send the graphs of their
-first 32 rows only; a Board sends one for every tile that looks like a graph. A face's texture is at most 3,950 pixels wide.
+A display is a reading, a graph or one big number (`EHypermonitorsFace`), on screens' tiles too. Screens send the graph of every
+sensor set to show one; a Board, of every tile that looks like one. A face's texture is at most 3,950 pixels wide.
 
 Units are the game's: items/min, m³/min, MW, MWh. From a million up, numbers are shortened (17.25M), so a row keeps room for its name.
 
@@ -57,11 +57,13 @@ Units are the game's: items/min, m³/min, MW, MWh. From a million up, numbers ar
 ## Networks
 A network is a name (at most 24 characters, trimmed, compared without case; "" is the default network, shown as "Main").
 A screen shows one network, or all. With rows picked it shows only those, in that order; otherwise everything on the
-network: named ones by name, then unnamed ones by kind of building, up to 96 sensors a screen. Rows and text grow to fill the face (`FitPage`), or the player
+network: named ones by name, then unnamed ones by kind of building, as many as there are. Rows and text grow to fill the face (`FitPage`), or the player
 picks one column, two columns, tiles or Board. Rows shrink to 80% where that saves a page; what still doesn't fit turns the page every
-8 s, spread evenly over the pages. The title says how many sensors past the 96 are left out.
+8 s (`PageSeconds`), spread evenly over the pages, or `PerPage` on each if the player asks and they fit.
+There is no limit to the rows. An actor's state goes in one network message of at most 64 KB, so a screen sends its first 50 itself (`Sent`) and
+the rest in an `AHypermonitorsRows` per 50, to the players near enough to read it; clients put them together (`Gather`).
 
-Order (`EHypermonitorsSort`): the server sorts, as it picks which 96 to send. By numbers it sorts again only every 10 s, or rows
+Order (`EHypermonitorsSort`): the server sorts. By numbers it sorts again only every 10 s, or rows
 would dance; numbers of different units are compared as they are.
 
 ## Board
@@ -81,7 +83,7 @@ copy changed defaults to actors of a C++ class. Made at the Equipment Workshop, 
 - **Reload pins** what is scanned, or else what it points at. The key is the game's own, free while this is in hand and already rebindable.
   A pinned probe is saved with the game. `Prune` takes away those nobody scans or pinned, and those whose building is gone for 2 minutes.
 - **Secondary fire** opens `UHypermonitorsDashboardWindow`, the screens' window on the player's dashboard: pins, network, order, layout and
-  Board (4 x 4). `AHypermonitorsScreen::Take`, `Renew` and `List` do the work for both. At most 24 rows. From it,
+  Board (4 x 4). `AHypermonitorsScreen::Take`, `Renew` and `List` do the work for both. At most 50 rows, one network message. From it,
   `UHypermonitorsHandheldWindow`: every sensor, near or far, and its last 10 minutes.
 - **The dashboard is the player's**, not the item's: `FHypermonitorsPins` in the subsystem's save, by player state. A lost device costs
   nothing.
@@ -95,7 +97,8 @@ copy changed defaults to actors of a C++ class. Made at the Equipment Workshop, 
 - The server measures; clients draw. `FHypermonitorsReading` holds numbers, classes and enums only, never text: a
   dedicated server never translates. All text comes from `Private/HypermonitorsText.cpp`, on the client.
 - Nothing per frame. The subsystem samples every sensor each 0.5 s and rebuilds each screen's rows each 1 s; a value is
-  replicated only when it has changed noticeably. Displays exist only near the local player, and redraw only on change.
+  replicated only when it has changed noticeably, row by row (`Settle`). Displays exist only near the local player, and redraw only on change.
+- Another mod's fluid tank is read if it has a `GetTankReading` function (`TankFunction`), as Hyperstorage's do. Neither mod needs the other.
 - Belts are counted by the game's own monitor (`AFGBuildableConveyorMonitor`, our parent class), so an unmonitored belt
   costs nothing and fast Hyperbelts count right.
 - A sensor whose belt or pipe is replaced (upgrade, splitter) finds the new one at its place. If nothing is there it stays,

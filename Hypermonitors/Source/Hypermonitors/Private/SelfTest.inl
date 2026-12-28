@@ -52,6 +52,9 @@ struct FHypermonitorsSelfTest
     AFGBuildablePowerPole *Pole = nullptr;
     AHypermonitorsSensor *OnSlow = nullptr, *OnFast = nullptr, *OnIngots = nullptr, *OnSmelter = nullptr, *OnPipe = nullptr, *OnTank = nullptr;
     TArray<AFGBuildable *> Machines; // one of each, only to put monitors on
+    TArray<AFGBuildable *> Tanks; // Hyperstorage's, if it is installed too
+    TArray<AHypermonitorsSensor *> OnTanks;
+    static constexpr double InTanks = 123.;
     AHypermonitorsSensor *OnBox = nullptr, *OnBurner = nullptr, *OnPole = nullptr, *OnUnpowered = nullptr;
     float FluidWanted = 0.f;
     TArray<AFGBuildableGeneratorFuel *> SinkBurners;
@@ -241,6 +244,16 @@ struct FHypermonitorsSelfTest
               TEXT("WaterPump/Build_WaterPump")})
             if (AFGBuildable *Machine = Build<AFGBuildable>(Factory(Path), At(30000., 8000. * Machines.Num())))
                 Machines.Add(Machine);
+        if (FindObject<UPackage>(nullptr, TEXT("/Script/Hyperstorage")))
+            for (const TCHAR *Name : {TEXT("Small"), TEXT("Large"), TEXT("Silo"), TEXT("Multi"), TEXT("Oil"), TEXT("Fuel"), TEXT("Water"), TEXT("Gas")})
+                if (AFGBuildable *Each = Build<AFGBuildable>(FindObject<UClass>(nullptr, *FString::Printf(TEXT("/Script/Hyperstorage.HyperstorageTank%s"), Name)), At(45000., 8000. * Tanks.Num())))
+                {
+                    if (const auto *Stored = FindFProperty<FArrayProperty>(Each->GetClass(), TEXT("Stored")))
+                        if (auto &Rooms = *Stored->ContainerPtrToValuePtr<TArray<double>>(Each); Rooms.Num())
+                            Rooms[0] = InTanks;
+                    Tanks.Add(Each);
+                    OnTanks.Add(Sense(Each, Each->GetActorLocation()));
+                }
 
         World->GetGameState<AFGGameState>()->SetCheatNoPower(false);
         Check(Join(Smelter, Burner) && Join(Packager, Burner) && Join(Pole, Burner), TEXT("a grid of a burner, two machines and a pole"));
@@ -571,6 +584,20 @@ struct FHypermonitorsSelfTest
         Is(TEXT("4 tiles"), FitPage(Tiles, 4, Large, OnLarge), 2, 2, true, 1.5);
         Is(TEXT("40 tiles"), FitPage(Tiles, 40, Small, OnSmall), 2, 3, true, .7);
         Is(TEXT("nothing"), FitPage(Auto, 0, Small, OnSmall), 1, 1, true, 1.);
+        const FVector2D Huge(3926., 1880.), OnHuge(900., Huge.Y / 24.);
+        Is(TEXT("108 on a huge screen"), FitPage(Auto, 108, Huge, OnHuge), 4, 27, false, .8);
+        Is(TEXT("192 on a huge screen"), FitPage(Auto, 192, Huge, OnHuge), 4, 24, false, .99);
+        // Asked for so many a page: that many, unless they don't fit or there are no more than that.
+        struct FAsk
+        {
+            int32 Count, PerPage, Want;
+        };
+        for (const auto &[Count, PerPage, Want] : {FAsk{100, 10, 10}, FAsk{100, 7, 7}, FAsk{100, 0, 100}, FAsk{5, 10, 0}, FAsk{150, 90, 90}, FAsk{192, 191, 96}})
+        {
+            int32 Shows = 0;
+            const FPage Page = FitPage(Auto, Count, Huge, OnHuge, PerPage, Shows);
+            Check((Want == 0 ? Shows >= Count : Shows == Want) && Page.Rows * Page.Columns >= Shows, FString::Printf(TEXT("%d sensors, %d a page asked: %d a page"), Count, PerPage, Shows));
+        }
         FHypermonitorsScreenSettings Set;
         Set.Layout = EHypermonitorsLayout(200);
         Set.Sort = EHypermonitorsSort(200);
@@ -637,6 +664,15 @@ struct FHypermonitorsSelfTest
     void Placing()
     {
         Check(Machines.Num() == 23, FString::Printf(TEXT("%d of 23 machines to put monitors on"), Machines.Num()));
+        if (FindObject<UPackage>(nullptr, TEXT("/Script/Hyperstorage")))
+            Check(Tanks.Num() == 8, FString::Printf(TEXT("%d of Hyperstorage's 8 tanks"), Tanks.Num()));
+        for (const AHypermonitorsSensor *On : OnTanks)
+        {
+            const FHypermonitorsReading &Read = On->GetReading();
+            Check(Read.Kind == EHypermonitorsKind::Tank && FMath::IsNearlyEqual(Read.Value, InTanks, .01) && Read.Max >= 400.f && FMath::Abs(Read.Extra) < .1f,
+                  FString::Printf(TEXT("%s holds %.1f of %.0f m3"), *GetNameSafe(On->GetTarget()), Read.Value, Read.Max));
+        }
+        Machines.Append(Tanks);
         // How far in front of its port a panel ends up, as measured on the exported collision.
         const TMap<FString, double> Want = {{TEXT("Build_ConstructorMk1_C Input0"), 100.}, {TEXT("Build_ConstructorMk1_C Output0"), 128.}, {TEXT("Build_Blender_C Input0"), 18.},
                                             {TEXT("Build_OilRefinery_C Input0"), 49.}};
@@ -679,6 +715,33 @@ struct FHypermonitorsSelfTest
                   FString::Printf(TEXT("the grid on a container's side: %s and %s"), *One.ToCompactString(), *Two.ToCompactString()));
         }
         FVector At, Way;
+        // All over the sides of every machine: never pulled in or further out than allowed, and moving it again changes nothing.
+        int32 Tried = 0, Moved = 0, Bad = 0;
+        double Most = 0.;
+        for (const AFGBuildable *Machine : Machines)
+            for (const FVector &Way : {FVector::XAxisVector, -FVector::XAxisVector, FVector::YAxisVector, -FVector::YAxisVector})
+                for (int32 Across = -300; Across <= 300; Across += 150)
+                    for (int32 Up = 100; Up <= 400; Up += 150)
+                    {
+                        const FVector Aim = Machine->GetActorLocation() + FVector::CrossProduct(FVector::UpVector, Way) * Across + FVector(0., 0., Up);
+                        if (!World->LineTraceSingleByChannel(Hit, Aim + Way * 2000., Aim, AHypermonitorsSensorHologram::BuildGunChannel) || FMath::Abs(Hit.ImpactNormal.Z) > .7f)
+                            continue;
+                        const FVector From = Hit.ImpactPoint, Face = Hit.ImpactNormal, Panel = AHypermonitorsSensorHologram::InFront(*Machine, From, Face);
+                        const double Off = (Panel - From) | Face;
+                        ++Tried;
+                        Moved += Off > 5.;
+                        Most = FMath::Max(Most, Off);
+                        const double Again = (AHypermonitorsSensorHologram::InFront(*Machine, From + Face * .5, Face) - From) | Face;
+                        // What is just out of reach from the one start can be in reach from the other: no fault.
+                        const bool bEdge = Off > 99. || Again > 99.;
+                        const bool bBad = Off < 0. || Off > AHypermonitorsSensorHologram::MaxStandOff + .1 || !Panel.Equals(From + Face * Off, .1) || (Off > 1. && !bEdge && FMath::Abs(Again - Off) > .2);
+                        Bad += bBad;
+                        if (bBad || (Off > 1. && FMath::Abs(Again - Off) > .2))
+                            UE_LOG(LogHypermonitors, Display, TEXT("SELFTEST panel on %s at %s facing %s: %.2f out, then %.2f%s"), *GetNameSafe(Machine->GetClass()),
+                                   *(From - Machine->GetActorLocation()).ToCompactString(), *Face.ToCompactString(), Off, Again, bBad ? TEXT(", WRONG") : TEXT(""));
+                    }
+        Check(Tried > 100 && Moved > 10 && Moved < Tried && !Bad,
+              FString::Printf(TEXT("panels clear what sticks out: %d places, %d moved out, at most %.0f cm, %d wrong"), Tried, Moved, Most, Bad));
         Check(!AHypermonitorsSensorHologram::OverPort(*Side, Middle + FVector(250., 0., 200.), At, Way), TEXT("away from the ports nothing snaps to them"));
     }
 
@@ -702,7 +765,9 @@ struct FHypermonitorsSelfTest
                                                  : Sense(SlowSource, SlowSource->GetActorLocation() + FVector(0., 0., 200.));
             FHypermonitorsSensorSettings Set;
             Set.Name = FString::Printf(TEXT("Line %d"), Index * 7919 % 500);
+            Set.Face = EHypermonitorsFace::Graph;
             Sensor->Configure(Set);
+            Sensor->History.Init(1.f, 60);
             Many.Add(Sensor);
         }
         AHypermonitorsScreen *Last = nullptr;
@@ -722,9 +787,35 @@ struct FHypermonitorsSelfTest
         };
         const double Sampling = Time([this] { Mod->SampleAll(); }), Building = Time([this] { Mod->RebuildAll(); });
         Check(Sampling < 5. && Building < 5., FString::Printf(TEXT("500 sensors sampled in %.3f ms, 20 screens rebuilt in %.3f ms"), Sampling, Building));
-        Check(Last->GetRows().Num() == AHypermonitorsScreen::MaxRows, FString::Printf(TEXT("%d rows at most"), Last->GetRows().Num()));
+        // No limit, in as many network messages as it takes; put together again as a client does.
+        const int32 All = Mod->GetSensors().Num();
+        const TArray<FHypermonitorsRow> Whole = Last->GetRows();
+        Check(All >= 500 && Whole.Num() == All && Last->Sent.Num() == AHypermonitorsScreen::RowsPerPart && Last->Parts.Num() == (All - 1) / AHypermonitorsScreen::RowsPerPart,
+              FString::Printf(TEXT("%d rows of %d sensors, in 1 + %d parts"), Whole.Num(), All, Last->Parts.Num()));
+        TArray<FHypermonitorsRow> Next = Whole;
+        Next[0].Reading.Value += .01f;
+        Next[1].Reading.Value += 100.f;
+        FHypermonitorsRow::Settle(Next, Whole);
+        Check(Next[0].Reading.Value == Whole[0].Reading.Value && Next[1].Reading.Value != Whole[1].Reading.Value, TEXT("only rows that changed are sent again"));
+        int32 Graphs = 0;
+        for (const FHypermonitorsRow &Row : Whole)
+            Graphs += Row.History.Num() == 60;
+        Check(Graphs >= 500, FString::Printf(TEXT("%d rows send their graph (want 500 or more)"), Graphs));
+        Last->Gather();
+        Check(!FHypermonitorsRow::Differ(Whole, Last->GetRows()), TEXT("the parts make the same list"));
+        const TWeakObjectPtr<AHypermonitorsRows> Tail = Last->Parts.Last();
+        TArray<int32> Ids;
+        for (int32 Index = 0; Index < 108; ++Index)
+            Ids.Add(CastChecked<AHypermonitorsSensor>(Many[Index])->SessionId);
+        Last->Configure({}, Ids);
+        Check(Last->GetPicked() == Ids && Last->GetRows().Num() == 108, FString::Printf(TEXT("%d of 108 picked sensors shown"), Last->GetRows().Num()));
+        Check(Last->Parts.Num() == 2 && !Tail.IsValid(), FString::Printf(TEXT("a shorter list has %d more parts (want 2)"), Last->Parts.Num()));
+        const TWeakObjectPtr<AHypermonitorsRows> Part = Last->Parts[0];
+        const FVector At = Last->GetActorLocation();
+        Check(Part->IsNetRelevantFor(nullptr, nullptr, At + FVector(0., 1000., 0.)) && !Part->IsNetRelevantFor(nullptr, nullptr, At + FVector(0., 50000., 0.)), TEXT("only players near a screen are sent its rows"));
         for (AFGBuildable *Each : Many)
             Each->Destroy();
+        Check(!Part.IsValid(), TEXT("a screen takes its parts along"));
     }
 
     void Replace()
@@ -1058,6 +1149,8 @@ struct FHypermonitorsSelfTest
         Shown.Layout = EHypermonitorsLayout::Tiles;
         Shown.bAlarmsFirst = false;
         Shown.Sort = EHypermonitorsSort::Type;
+        Shown.PerPage = 10;
+        Shown.PageSeconds = 1; // too short: 2
         FHypermonitorsTile Big = Tile(EHypermonitorsTile::Sensor, 0, 1, 3, 2, OnSlow->SessionId);
         Big.bOwnLook = true;
         Big.Look = EHypermonitorsFace::Sign;
@@ -1083,6 +1176,7 @@ struct FHypermonitorsSelfTest
             const FHypermonitorsScreenSettings &Shown = Screen->GetSettings();
             Check(Shown.Network.Equals(TEXT("Saved")) && Shown.bTotals && Shown.Layout == EHypermonitorsLayout::Tiles && !Shown.bAlarmsFirst && !Shown.bAllNetworks && Screen->bStanding, TEXT("loaded: a screen's settings and legs"));
             Check(Shown.Sort == EHypermonitorsSort::Type, TEXT("loaded: a screen's order"));
+            Check(Shown.PerPage == 10 && Shown.PageSeconds == 2, FString::Printf(TEXT("loaded: %d a page for %d s (want 10 for 2)"), Shown.PerPage, Shown.PageSeconds));
             const TArray<FHypermonitorsTile> &Tiles = Screen->GetTiles();
             Check(Tiles.Num() == 2 && Tiles[0].Text.Equals(TEXT("Kept heading")) && Tiles[1].Sensor == Sensor && Tiles[1].Id == Sensor->SessionId && Tiles[1].W == 3 && Tiles[1].bOwnLook && Tiles[1].Look == EHypermonitorsFace::Sign,
                   FString::Printf(TEXT("loaded: %d tiles of a board (want 2)"), Tiles.Num()));

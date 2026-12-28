@@ -54,7 +54,7 @@ The bar on a display is the reading against its maximum.
 
 <img alt="An Inline Monitor on a belt, on a pipe, on a machine and on its own feet" src="https://raw.githubusercontent.com/josh-tf/hypermonitors/main/docs/media/lineup-mounts.png" width="860">
 
-The Inline Monitor changes shape to fit what you aim it at. Aim at a machine's belt or pipe port and it snaps above the port, so a row of machines gets a straight row of monitors. Elsewhere on a machine it follows a 50 cm grid, as Sensors do.
+The Inline Monitor changes shape to fit what you aim it at. Aim at a machine's belt or pipe port and it snaps above the port, so a row of machines gets a straight row of monitors. Elsewhere on a machine it follows a 50 cm grid, as Sensors do. On a side with ribs, rails or pipes it stands in front of them, up to 1 m out.
 
 Use a monitor or sensor (the interact key) to name it, put it on a network, set alarms and see its last 10 minutes as a graph. Without a name it is called after what it reads. It stays when you upgrade the belt or pipe under it, and reads the new one.
 
@@ -100,7 +100,7 @@ Screens set to Tiles use the same look, for the first 16 monitors on the screen,
 
 **Order.** By name, type, highest, lowest, fullest or emptiest. Monitors in alarm can still go first.
 
-**More than fit?** The screen turns the page every 8 seconds, with the monitors spread evenly over the pages. It shows up to 96 monitors, and says how many more there are.
+**More than fit?** The screen turns the page every 8 seconds, with the monitors spread evenly over the pages. You can also set how many monitors go on a page and how many seconds it stays. There is no limit to how many monitors a screen shows.
 
 <img alt="A Large Monitor Screen in Tiles, with graphs, readings and big numbers side by side" src="https://raw.githubusercontent.com/josh-tf/hypermonitors/main/docs/media/lineup-tiles.png" width="860">
 

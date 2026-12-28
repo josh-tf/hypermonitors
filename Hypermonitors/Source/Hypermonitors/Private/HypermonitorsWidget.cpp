@@ -567,10 +567,20 @@ TSharedRef<SWidget> UHypermonitorsScreenWindow::Body()
     Most = Now.Most;
     const auto Fields =
         SNew(SVerticalBox) +
-        SVerticalBox::Slot().AutoHeight()[Field(NSLOCTEXT("Hypermonitors", "UiTitle", "TITLE"), TitleField, Edited.Title, TAttribute<FText>::CreateLambda([this] {
+        SVerticalBox::Slot().AutoHeight()
+            [SNew(SHorizontalBox) +
+             SHorizontalBox::Slot().FillWidth(1)[Field(NSLOCTEXT("Hypermonitors", "UiTitle", "TITLE"), TitleField, Edited.Title, TAttribute<FText>::CreateLambda([this] {
                                                     return Edited.bAllNetworks ? AllNetworks() : HypermonitorsText::NetworkName(Edited.Network);
                                                 }),
                                                 FHypermonitorsSensorSettings::MaxName)] +
+             SHorizontalBox::Slot().AutoWidth()
+                 [SNew(SBox).WidthOverride(154).Padding(FMargin(14, 0, 0, 0)).Visibility_Lambda([this] { return IsBoard() || !HasTotals() ? EVisibility::Collapsed : EVisibility::Visible; })
+                      [Field(NSLOCTEXT("Hypermonitors", "UiPerPage", "PER PAGE"), PerPageField, Edited.PerPage ? FString::FromInt(Edited.PerPage) : FString(),
+                             NSLOCTEXT("Hypermonitors", "UiLayoutAuto", "Automatic"), 3)]] +
+             SHorizontalBox::Slot().AutoWidth()
+                 [SNew(SBox).WidthOverride(194).Padding(FMargin(14, 0, 0, 0))
+                      [Field(NSLOCTEXT("Hypermonitors", "UiPageSeconds", "SECONDS PER PAGE"), SecondsField, FString::FromInt(Edited.PageSeconds),
+                             FText::AsNumber(FHypermonitorsScreenSettings::DefaultPageSeconds), 3)]]] +
         SVerticalBox::Slot().AutoHeight()[SNew(SVerticalBox).Visibility_Lambda([this] { return IsBoard() ? EVisibility::Collapsed : EVisibility::Visible; }) +
         SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 5)[WindowLabel(NSLOCTEXT("Hypermonitors", "UiShows", "SHOWS THE SENSORS OF"))] +
         SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox) +
@@ -650,7 +660,7 @@ bool UHypermonitorsScreenWindow::Get(FHypermonitorsShown &Out) const
     // A face is as big as the model less its frame.
     const FVector2D SizeCm = Screen->Size - FVector2D(20., 20.);
     Out = {Screen->GetSettings(), Screen->GetPicked(), Screen->GetTiles(), Screen->GetRows(), Screen->Grid, FHypermonitorsFaces::BoardArea(SizeCm * FHypermonitorsFaces::PixelsPerCm(SizeCm)),
-           AHypermonitorsScreen::MaxRows};
+           MAX_int32};
     return true;
 }
 
@@ -810,11 +820,14 @@ void UHypermonitorsScreenWindow::ShowBoardRows()
     TArray<FHypermonitorsRow> Rows;
     FHypermonitorsShown Now;
     Get(Now);
+    TMap<int32, const FHypermonitorsRow *> Drawn;
+    for (const FHypermonitorsRow &Row : Now.Rows)
+        Drawn.Add(Row.Id, &Row);
     for (const FItem &Item : All)
     {
         FHypermonitorsRow &Row = Rows.Add_GetRef(*Item);
-        if (const auto *Drawn = Now.Rows.FindByPredicate([&Row](const FHypermonitorsRow &Each) { return Each.Id == Row.Id; }))
-            Row.History = Drawn->History;
+        if (const auto *Known = Drawn.FindRef(Row.Id))
+            Row.History = Known->History;
     }
     Board->ShowRows(MoveTemp(Rows), Edited.bAlarmsFirst);
 }
@@ -955,9 +968,26 @@ TSharedRef<ITableRow> UHypermonitorsScreenWindow::MakeRow(FItem Item, const TSha
 bool UHypermonitorsScreenWindow::Apply()
 {
     FHypermonitorsShown Now;
-    if (!Get(Now) || !TitleField)
+    if (!Get(Now) || !TitleField || !PerPageField || !SecondsField)
         return true;
     Edited.Title = TitleField->GetText().ToString();
+    struct FTyped
+    {
+        TSharedPtr<SEditableTextBox> Box;
+        int32 *Number;
+        int32 Blank;
+    };
+    for (const auto &[Box, Number, Blank] : {FTyped{PerPageField, &Edited.PerPage, 0}, FTyped{SecondsField, &Edited.PageSeconds, FHypermonitorsScreenSettings::DefaultPageSeconds}})
+    {
+        float Typed = -1.f;
+        if (!HypermonitorsUi::ParseAmount(Box->GetText().ToString(), Typed))
+        {
+            Box->SetError(NSLOCTEXT("Hypermonitors", "UiNotAPage", "Type a number, or leave it blank."));
+            FSlateApplication::Get().SetKeyboardFocus(Box);
+            return false;
+        }
+        *Number = Typed < 0.f ? Blank : FMath::RoundToInt32(Typed);
+    }
     Send(Edited, Picked, Board ? Board->GetTiles() : Now.Tiles);
     return true;
 }
@@ -966,6 +996,8 @@ void UHypermonitorsScreenWindow::ReleaseSlateResources(bool ReleaseChildren)
 {
     Super::ReleaseSlateResources(ReleaseChildren);
     TitleField.Reset();
+    PerPageField.Reset();
+    SecondsField.Reset();
     HeadingField.Reset();
     Board.Reset();
     Lower.Reset();
