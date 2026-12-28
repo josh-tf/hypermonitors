@@ -660,7 +660,7 @@ bool UHypermonitorsScreenWindow::Get(FHypermonitorsShown &Out) const
     // A face is as big as the model less its frame.
     const FVector2D SizeCm = Screen->Size - FVector2D(20., 20.);
     Out = {Screen->GetSettings(), Screen->GetPicked(), Screen->GetTiles(), Screen->GetRows(), Screen->Grid, FHypermonitorsFaces::BoardArea(SizeCm * FHypermonitorsFaces::PixelsPerCm(SizeCm)),
-           MAX_int32};
+           AHypermonitorsScreen::MaxPicked};
     return true;
 }
 
@@ -684,7 +684,8 @@ TSharedRef<SWidget> UHypermonitorsScreenWindow::Picker()
     return Surface(
         SNew(SVerticalBox) +
         SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[Line(TAttribute<FText>::CreateLambda([this] {
-            if (Picked.IsEmpty() ? Shown.Num() > Most : Picked.Num() >= Most)
+            if (Picked.IsEmpty() ? !HasTotals() && Shown.Num() > Most : // a screen shows all of a network, the Handheld Monitor doesn't
+                    Picked.Num() >= Most)
                 return FText::Format(NSLOCTEXT("Hypermonitors", "UiPickMost", "A screen shows at most {0} sensors. Pick the ones you want, or use more networks and screens."),
                                      Most);
             return Picked.IsEmpty() ? NSLOCTEXT("Hypermonitors", "UiPickNone", "Nothing picked: the screen shows all the sensors of its network. Click sensors to show only those.")
@@ -982,6 +983,8 @@ bool UHypermonitorsScreenWindow::Apply()
         float Typed = -1.f;
         if (!HypermonitorsUi::ParseAmount(Box->GetText().ToString(), Typed))
         {
+            if (Box == PerPageField && IsBoard()) // hidden: keep the old number
+                continue;
             Box->SetError(NSLOCTEXT("Hypermonitors", "UiNotAPage", "Type a number, or leave it blank."));
             FSlateApplication::Get().SetKeyboardFocus(Box);
             return false;
@@ -1029,8 +1032,7 @@ TSharedRef<SWidget> UHypermonitorsDashboardWindow::Footer()
     // Saves first: nobody expects a look at a graph to undo their layout.
     return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1)[Super::Footer()] +
            SHorizontalBox::Slot().AutoWidth()[Surface(Action(NSLOCTEXT("Hypermonitors", "UiToGraphs", "Sensors and graphs"), [this] {
-                                                          Apply();
-                                                          return Swap(UHypermonitorsHandheldWindow::StaticClass());
+                                                          return Apply() ? Swap(UHypermonitorsHandheldWindow::StaticClass()) : FReply::Handled();
                                                       }),
                                                       FSlateColor(PanelRaised), FMargin(0, 10, 14, 10))];
 }

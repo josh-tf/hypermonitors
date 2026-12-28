@@ -535,6 +535,7 @@ void AHypermonitorsScreen::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> 
     DOREPLIFETIME(AHypermonitorsScreen, bStanding);
     DOREPLIFETIME(AHypermonitorsScreen, Settings);
     DOREPLIFETIME(AHypermonitorsScreen, PickedIds);
+    DOREPLIFETIME(AHypermonitorsScreen, bInAlarm);
     DOREPLIFETIME(AHypermonitorsScreen, Sent);
     DOREPLIFETIME(AHypermonitorsScreen, Parts);
     DOREPLIFETIME(AHypermonitorsScreen, Tiles);
@@ -584,8 +585,7 @@ void AHypermonitorsScreen::Gather()
 
 void AHypermonitorsScreen::Split()
 {
-    if (GetNetMode() == NM_Standalone)
-        return;
+    // In single player too: the game can be opened to others later, and nothing may change after that.
     Sent = TArray<FHypermonitorsRow>(Rows.GetData(), FMath::Min(Rows.Num(), RowsPerPart));
     const int32 Needed = FMath::Max(0, FMath::DivideAndRoundUp(Rows.Num(), RowsPerPart) - 1);
     while (Parts.Num() > Needed)
@@ -602,8 +602,12 @@ void AHypermonitorsScreen::Split()
             Parts[Index] = GetWorld()->SpawnActor<AHypermonitorsRows>(Spawn);
         }
         const int32 First = (Index + 1) * RowsPerPart;
-        if (Parts[Index])
-            Parts[Index]->Rows = TArray<FHypermonitorsRow>(Rows.GetData() + First, FMath::Min(Rows.Num() - First, RowsPerPart));
+        TArray<FHypermonitorsRow> Part(Rows.GetData() + First, FMath::Min(Rows.Num() - First, RowsPerPart));
+        if (Parts[Index] && FHypermonitorsRow::Differ(Part, Parts[Index]->Rows))
+        {
+            Parts[Index]->Rows = MoveTemp(Part);
+            Parts[Index]->ForceNetUpdate(); // along with Sent, or a row that moved between them shows twice or not at all
+        }
     }
 }
 
@@ -631,7 +635,7 @@ void AHypermonitorsScreen::Configure(FHypermonitorsScreenSettings NewSettings, c
     const AHypermonitorsSubsystem *Subsystem = AHypermonitorsSubsystem::Get(this);
     if (!HasAuthority() || !Subsystem)
         return;
-    Picked = Take(*Subsystem, NewSettings, Settings, NewPicked, NewTiles, Tiles, Grid, MAX_int32);
+    Picked = Take(*Subsystem, NewSettings, Settings, NewPicked, NewTiles, Tiles, Grid, MaxPicked);
     Settings = MoveTemp(NewSettings);
     Tiles = MoveTemp(NewTiles);
     SortedAt = -SortSeconds;
@@ -750,6 +754,7 @@ void AHypermonitorsScreen::Rebuild()
     PickedIds = MoveTemp(Ids);
     FHypermonitorsRow::Settle(Now, Rows);
     Rows = MoveTemp(Now);
+    bInAlarm = Rows.ContainsByPredicate([](const FHypermonitorsRow &Row) { return Row.Reading.Alarm != EHypermonitorsAlarm::None; });
     Split();
     FlushNetDormancy();
     Refresh();
@@ -761,8 +766,7 @@ void AHypermonitorsScreen::Refresh()
         return;
     using namespace HypermonitorsParts;
     Show(Legs, bStanding);
-    const bool bAlarm = Rows.ContainsByPredicate([](const FHypermonitorsRow &Row) { return Row.Reading.Alarm != EHypermonitorsAlarm::None; });
-    SetLight(Frame, bAlarm ? Bad : Rows.IsEmpty() ? Off : Good);
+    SetLight(Frame, bInAlarm ? Bad : Rows.IsEmpty() ? Off : Good);
     // The model's frame is 10 cm wide and its face 14 cm out from the wall.
     if (!Display)
         Display = UHypermonitorsDisplay::Make(this, FVector(0., 14.5, 0.), 0.f, Size - FVector2D(20., 20.), Range());

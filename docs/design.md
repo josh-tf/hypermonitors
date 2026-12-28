@@ -62,6 +62,7 @@ picks one column, two columns, tiles or Board. Rows shrink to 80% where that sav
 8 s (`PageSeconds`), spread evenly over the pages, or `PerPage` on each if the player asks and they fit.
 There is no limit to the rows. An actor's state goes in one network message of at most 64 KB, so a screen sends its first 50 itself (`Sent`) and
 the rest in an `AHypermonitorsRows` per 50, to the players near enough to read it; clients put them together (`Gather`).
+Picked by hand it is 2,000 (`MaxPicked`), as the engine sends at most 2,048 of anything in an array. Whether any row is in alarm goes to everyone, for the frame's light.
 
 Order (`EHypermonitorsSort`): the server sorts. By numbers it sorts again only every 10 s, or rows
 would dance; numbers of different units are compared as they are.

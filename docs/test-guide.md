@@ -1,6 +1,6 @@
-# Testing 0.4.0 in the game
+# Testing 0.5.0 in the game
 
-About 30 minutes; new in 0.4.0 are steps 19 to 21. The server checks cover the numbers, saving and speed. What they can't see is everything drawn on your
+About 40 minutes; new in 0.5.0 are steps 22 to 26. The server checks cover the numbers, saving and speed. What they can't see is everything drawn on your
 screen, so that is what this is for. Use a copy of a save.
 
 1. **Belt.** Build an Inline Monitor on a moving belt. Both displays are readable, the right way round, and show the item,
@@ -27,5 +27,10 @@ screen, so that is what this is for. Use a copy of a save.
 19. **Handheld.** Make one at the Equipment Workshop and equip it. The hand holds the grip, the display sits in its frame and is readable, also while walking, sprinting and at a low and a high field of view.
 20. **Scan and dashboard.** Left click a machine, belt, container, sensor and screen: each shows its numbers, and after 12 seconds the dashboard is back. Left click at the sky: back at once. R pins and unpins what is scanned, also without a sensor on it. Right click: change title, order and layout, try each layout, lay out a board, save. Pin something in alarm: the light turns red. Save, load, and the dashboard is still there.
 21. **Seen by others.** Third person, and a second player: the handheld and what it shows look right from the outside. Drop it: the item lies flat.
+22. **Pages.** On a screen with over 20 sensors, set **Per page** to 10 and **Seconds per page** to 3: ten at a time, for 3 seconds each. Blank fits as many as it can again. Type a letter in either and Save: the field says why it isn't saved. The same letter in **Seconds per page** on the Handheld Monitor's dashboard, then **Sensors and graphs**: the window stays.
+23. **Over 50 sensors,** with a second player, on a server and in a hosted game. Both see every sensor, and nothing twice when the order changes. With **Alarms first** off and the last sensor in alarm, the frame is red from far away too.
+24. **Opened later.** Start in single player with a screen of steady readings, then open the session: the player who joins sees the same rows.
+25. **Hyperstorage tank.** A monitor on one shows how full it is, the fluid, and the gain or loss while it fills.
+26. **Ribs.** Inline Monitors on the sides of a few machines stand in front of ribs and pipes. Ones placed before stay where they were.
 
 Worth a screenshot if off: display too bright, dark, blurred or mirrored; text cut off; a model floating or sunk in.
