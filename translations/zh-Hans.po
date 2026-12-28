@@ -756,6 +756,11 @@ msgid "Type a number from 0 up, or leave it blank for no alarm."
 msgstr "请输入不小于0的数字，留空则不设警报。"
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNotAPage"
+msgid "Type a number, or leave it blank."
+msgstr "请输入数字，或留空。"
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiNow"
 msgid "Now"
 msgstr "现在"
@@ -774,6 +779,16 @@ msgstr "底部显示总计"
 msgctxt "Hypermonitors,UiPage"
 msgid "{0}/{1}"
 msgstr "{0}/{1}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPageSeconds"
+msgid "SECONDS PER PAGE"
+msgstr "每页秒数"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPerPage"
+msgid "PER PAGE"
+msgstr "每页数量"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiPickMost"

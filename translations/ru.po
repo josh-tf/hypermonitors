@@ -756,6 +756,11 @@ msgid "Type a number from 0 up, or leave it blank for no alarm."
 msgstr "Введите число от 0 или оставьте поле пустым, чтобы отключить тревогу."
 
 #: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiNotAPage"
+msgid "Type a number, or leave it blank."
+msgstr "Введите число или оставьте поле пустым."
+
+#: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiNow"
 msgid "Now"
 msgstr "Сейчас"
@@ -774,6 +779,16 @@ msgstr "Итоги внизу"
 msgctxt "Hypermonitors,UiPage"
 msgid "{0}/{1}"
 msgstr "{0}/{1}"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPageSeconds"
+msgid "SECONDS PER PAGE"
+msgstr "СЕКУНД НА СТРАНИЦУ"
+
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiPerPage"
+msgid "PER PAGE"
+msgstr "НА СТРАНИЦЕ"
 
 #: HypermonitorsWidget.cpp
 msgctxt "Hypermonitors,UiPickMost"

@@ -122,6 +122,19 @@ AFGBuildableConveyorBelt *FeedOf(const AFGBuildable &Building)
     }
     return nullptr;
 }
+
+/** Another mod's tank tells what it holds, in m³, if it has this function; found by name, so neither mod needs the other. Hyperstorage's do:
+ *  void GetTankReading(float &Content, float &MaxContent, TSubclassOf<UFGItemDescriptor> &Fluid) const */
+struct FTankReading
+{
+    float Content = 0.f, MaxContent = 0.f;
+    TSubclassOf<UFGItemDescriptor> Fluid;
+};
+UFunction *TankFunction(const AFGBuildable &Building)
+{
+    UFunction *Found = Building.FindFunction(TEXT("GetTankReading"));
+    return Found && Found->NumParms == 3 && Found->ParmsSize == sizeof(FTankReading) ? Found : nullptr;
+}
 } // namespace HypermonitorsMeasuring
 
 bool FHypermonitorsReading::DiffersFrom(const FHypermonitorsReading &Other) const
@@ -146,6 +159,13 @@ bool FHypermonitorsRow::Differ(const TArray<FHypermonitorsRow> &A, const TArray<
     for (int32 Index = 0; !bDiffer && Index < A.Num(); ++Index)
         bDiffer = A[Index].DiffersFrom(B[Index]);
     return bDiffer;
+}
+
+void FHypermonitorsRow::Settle(TArray<FHypermonitorsRow> &Now, const TArray<FHypermonitorsRow> &Old)
+{
+    for (int32 Index = 0; Index < FMath::Min(Now.Num(), Old.Num()); ++Index)
+        if (!Now[Index].DiffersFrom(Old[Index]))
+            Now[Index] = Old[Index];
 }
 
 bool FHypermonitorsScan::DiffersFrom(const FHypermonitorsScan &Other) const
@@ -188,6 +208,8 @@ EHypermonitorsKind AHypermonitorsSensor::KindOf(const AFGBuildable *Building)
         return EHypermonitorsKind::Sink;
     if (Building->IsA<AFGBuildableDroneStation>())
         return EHypermonitorsKind::DronePort;
+    if (HypermonitorsMeasuring::TankFunction(*Building))
+        return EHypermonitorsKind::Tank;
     const auto *Factory = Cast<AFGBuildableFactory>(Building);
     return Factory && Factory->RunsOnPower() ? EHypermonitorsKind::Consumer : EHypermonitorsKind::None;
 }
@@ -615,6 +637,16 @@ FHypermonitorsReading AHypermonitorsSensor::Measure(float Seconds)
     case EHypermonitorsKind::Pipe:
     case EHypermonitorsKind::Tank:
     {
+        if (UFunction *Tank = TankFunction(*Building))
+        {
+            FTankReading Holds;
+            Building->ProcessEvent(Tank, &Holds);
+            Now.Value = Holds.Content;
+            Now.Max = Holds.MaxContent;
+            Now.Item = Holds.Fluid; // none: empty, or rooms with different ones
+            Now.Extra = FMath::RoundToFloat(NetChangeOf(Holds.Content, Seconds) * 10.f) / 10.f;
+            break;
+        }
         auto *Fluids = Cast<IFGFluidIntegrantInterface>(Building);
         const FFluidBox *Box = Fluids ? Fluids->GetFluidBox() : nullptr;
         if (!Box)

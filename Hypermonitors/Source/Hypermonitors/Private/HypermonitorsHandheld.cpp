@@ -222,8 +222,7 @@ FHypermonitorsScan AHypermonitorsHandheld::Look(const AFGBuildable *Building, co
     {
         Out.bScreen = true;
         Out.Screen = Screen->GetSettings();
-        Out.Listed = Screen->GetRows();
-        Out.Listed.SetNum(FMath::Min(Out.Listed.Num(), MaxRows));
+        Out.Listed = TArray<FHypermonitorsRow>(Screen->GetRows().GetData(), FMath::Min(Screen->GetRows().Num(), MaxRows));
         for (FHypermonitorsRow &Row : Out.Listed)
             Row.History.Reset();
     }
@@ -271,6 +270,7 @@ void AHypermonitorsHandheld::Rebuild()
     PinnedIds = MoveTemp(Ids);
     PickedIds = MoveTemp(Others);
     LeftOut = More;
+    FHypermonitorsRow::Settle(Now, Rows);
     Rows = MoveTemp(Now);
     Scanned = MoveTemp(Seen);
     ForceNetUpdate();

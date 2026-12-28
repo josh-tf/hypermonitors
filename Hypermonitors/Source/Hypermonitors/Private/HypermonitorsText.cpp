@@ -98,6 +98,8 @@ void FHypermonitorsScreenSettings::Clean()
         Layout = EHypermonitorsLayout::Auto;
     if (Sort > EHypermonitorsSort::Emptiest)
         Sort = EHypermonitorsSort::Name;
+    PerPage = FMath::Clamp(PerPage, 0, 999);
+    PageSeconds = FMath::Clamp(PageSeconds, 2, 999);
 }
 
 void FHypermonitorsTile::Clean()

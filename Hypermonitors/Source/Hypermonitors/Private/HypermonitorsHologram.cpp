@@ -85,6 +85,23 @@ double HeightOver(const AFGBuildable &Building, const UFGConnectionComponent &Po
                 return Each.Height;
     return bPipe ? OverPipe : OverBelt;
 }
+
+/** How far along Way from Middle a panel there must be to clear Building: whatever is furthest out behind it. Looks Reach out and back. */
+bool Front(const AFGBuildable &Building, const FVector &Middle, const FVector &Way, double Reach, double &Out)
+{
+    const FVector Side = FVector::CrossProduct(FVector::UpVector, Way).GetSafeNormal(), Up = FVector::CrossProduct(Way, Side);
+    bool bFound = false;
+    FHitResult Hit;
+    for (int32 X = -70; X <= 70; X += 10)
+        for (int32 Z = -35; Z <= 35; Z += 10)
+            if (const FVector Point = Middle + Side * X + Up * Z; Meets(Building, Point + Way * Reach, Point - Way * Reach, Hit) && !Hit.bStartPenetrating)
+            {
+                const double Here = (Hit.ImpactPoint - Middle) | Way;
+                Out = bFound ? FMath::Max(Out, Here) : Here;
+                bFound = true;
+            }
+    return bFound;
+}
 } // namespace HypermonitorsPlacing
 
 UHypermonitorsCDTarget::UHypermonitorsCDTarget()
@@ -125,16 +142,11 @@ bool AHypermonitorsSensorHologram::OverPort(const AFGBuildable &Building, const 
             continue;
         // It rests on whatever is furthest out behind it.
         const FVector Middle = From + FVector(0., 0., Up);
-        double Front = -MAX_dbl;
-        FHitResult Hit;
-        for (int32 X = -70; X <= 70; X += 10)
-            for (int32 Z = -35; Z <= 35; Z += 10)
-                if (const FVector Point = Middle + Side * X + FVector(0., 0., Z); Meets(Building, Point + Way * 300., Point - Way * 300., Hit))
-                    Front = FMath::Max(Front, (Hit.ImpactPoint - From) | Way);
-        if (Front == -MAX_dbl)
+        double Far = 0.;
+        if (!Front(Building, Middle, Way, 300., Far))
             continue;
         Nearest = Away;
-        At = Middle + Way * Front;
+        At = Middle + Way * Far;
         Out = Way;
         bFound = true;
     }
@@ -149,6 +161,13 @@ FVector AHypermonitorsSensorHologram::OnSurfaceGrid(const AFGBuildable &Building
     const FVector Point = OnGrid(Building, Aim, Normal);
     FHitResult Hit;
     return Meets(Building, Point + Normal * 30., Point - Normal * 30., Hit) && (FVector(Hit.ImpactNormal) | Normal) > .9 ? FVector(Hit.ImpactPoint) : Aim;
+}
+
+FVector AHypermonitorsSensorHologram::InFront(const AFGBuildable &Building, const FVector &At, const FVector &Out)
+{
+    using namespace HypermonitorsPlacing;
+    double Far = 0.;
+    return IsMachine(&Building) && FMath::Abs(Out.Z) <= Steep && Front(Building, At, Out, MaxStandOff, Far) ? At + Out * FMath::Max(Far, 0.) : At;
 }
 
 void AHypermonitorsSensorHologram::BeginPlay()
@@ -218,7 +237,11 @@ bool AHypermonitorsSensorHologram::TrySnapToActor(const FHitResult &Hit)
         const FRotator Facing = Building ? Building->GetActorRotation() : FRotator::ZeroRotator;
         FVector Out = Hit.ImpactNormal;
         if (mSnappedBuilding && !(HasPanel() && OverPort(*Building, At, At, Out)))
+        {
             At = OnSurfaceGrid(*Building, At, Out);
+            if (HasPanel())
+                At = InFront(*Building, At, Out);
+        }
         bWall = Out.Z <= Steep;
         if (!HasPanel())
             Turn = FRotationMatrix::MakeFromZX(Out, Facing.Vector()).ToQuat();

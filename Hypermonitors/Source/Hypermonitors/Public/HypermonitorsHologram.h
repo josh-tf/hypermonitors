@@ -45,6 +45,9 @@ class HYPERMONITORS_API AHypermonitorsSensorHologram : public AFGBuildableHologr
     static bool OverPort(const AFGBuildable &Building, const FVector &Aim, FVector &At, FVector &Out);
     /** The point on the machine's 50 cm grid nearest to Aim, on its surface there; Aim itself where the surface has a step. */
     static FVector OnSurfaceGrid(const AFGBuildable &Building, const FVector &Aim, const FVector &Normal);
+    /** A panel at At on the machine's side, moved out until ribs, rails and the like don't cut into it. What is over MaxStandOff out is left. */
+    static FVector InFront(const AFGBuildable &Building, const FVector &At, const FVector &Out);
+    static constexpr double MaxStandOff = 100.;
 
   protected:
     virtual void CheckValidPlacement() override;
