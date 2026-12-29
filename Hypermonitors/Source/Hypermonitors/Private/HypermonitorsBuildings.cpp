@@ -447,6 +447,14 @@ bool AHypermonitorsSensor::PasteSettings_Implementation(UFGFactoryClipboardSetti
 
 const FName AHypermonitorsScreen::FrameName(TEXT("ModelFrame")), AHypermonitorsScreen::LegsName(TEXT("ModelLegs"));
 
+// What the build menu says of a screen: its size in metres, then what every screen does.
+static FText ScreenInfo(const FVector2D &Size)
+{
+    return FText::Format(NSLOCTEXT("Hypermonitors", "BuildingScreenDescription",
+                                   "{0} x {1} m. Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor."),
+                         FText::AsNumber(FMath::RoundToInt(Size.X / 100.)), FText::AsNumber(FMath::RoundToInt(Size.Y / 100.)));
+}
+
 AHypermonitorsScreen::AHypermonitorsScreen()
 {
     bReplicates = true;
@@ -457,7 +465,7 @@ AHypermonitorsScreen::AHypermonitorsScreen()
     mAllowPatterning = true;
     mShouldApplyCustomizationData = true;
     mDisplayName = NSLOCTEXT("Hypermonitors", "BuildingScreen", "Monitor Screen");
-    mDescription = NSLOCTEXT("Hypermonitors", "BuildingScreenDescription", "Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor.");
+    mDescription = ScreenInfo(Size);
     if (!RootComponent)
         SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("HypermonitorsRoot")));
     Frame = CreateDefaultSubobject<UStaticMeshComponent>(FrameName);
@@ -471,6 +479,7 @@ AHypermonitorsScreen::AHypermonitorsScreen()
 void AHypermonitorsScreen::Shape(const TCHAR *Model, const FVector2D &InSize, int32 InRowsPerColumn, int32 InColumns, const FIntPoint &InGrid)
 {
     Size = InSize;
+    mDescription = ScreenInfo(Size);
     RowsPerColumn = InRowsPerColumn;
     Columns = InColumns;
     Grid = InGrid;
@@ -494,6 +503,7 @@ AHypermonitorsGiantScreen::AHypermonitorsGiantScreen()
 {
     mDisplayName = NSLOCTEXT("Hypermonitors", "BuildingGiantScreen", "Giant Monitor Screen");
     Shape(TEXT("ScreenGiant"), FVector2D(3200., 1600.), 24, 3, FIntPoint(12, 6));
+    mDescription = FText::Format(NSLOCTEXT("Hypermonitors", "BuildingGiantScreenDescription", "{0} Shows as much as the Huge one, readable from twice as far."), mDescription);
 }
 AHypermonitorsStripScreen::AHypermonitorsStripScreen()
 {

@@ -26,6 +26,11 @@ msgid "Giant Monitor Screen"
 msgstr "거대 모니터링 스크린"
 
 #: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingGiantScreenDescription"
+msgid "{0} Shows as much as the Huge one, readable from twice as far."
+msgstr "{0} 초대형 스크린과 같은 양을 표시하며, 두 배 먼 거리에서도 읽을 수 있습니다."
+
+#: HypermonitorsBuildings.cpp
 msgctxt "Hypermonitors,BuildingHugeScreen"
 msgid "Huge Monitor Screen"
 msgstr "초대형 모니터링 스크린"
@@ -52,8 +57,8 @@ msgstr "모니터링 스크린"
 
 #: HypermonitorsBuildings.cpp
 msgctxt "Hypermonitors,BuildingScreenDescription"
-msgid "Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor."
-msgstr "네트워크의 모니터와 센서 전체 또는 직접 선택한 것만 표시합니다. 벽이나 바닥에 설치할 수 있습니다."
+msgid "{0} x {1} m. Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor."
+msgstr "{0} x {1} m. 네트워크의 모니터와 센서 전체 또는 직접 선택한 것만 표시합니다. 벽이나 바닥에 설치할 수 있습니다."
 
 #: HypermonitorsBuildings.cpp
 msgctxt "Hypermonitors,BuildingSensor"
