@@ -26,6 +26,11 @@ msgid "Giant Monitor Screen"
 msgstr "Гігантський екран моніторингу"
 
 #: HypermonitorsBuildings.cpp
+msgctxt "Hypermonitors,BuildingGiantScreenDescription"
+msgid "{0} Shows as much as the Huge one, readable from twice as far."
+msgstr "{0} Показує стільки ж, скільки величезний екран, але читається з удвічі більшої відстані."
+
+#: HypermonitorsBuildings.cpp
 msgctxt "Hypermonitors,BuildingHugeScreen"
 msgid "Huge Monitor Screen"
 msgstr "Величезний екран моніторингу"
@@ -52,8 +57,8 @@ msgstr "Екран моніторингу"
 
 #: HypermonitorsBuildings.cpp
 msgctxt "Hypermonitors,BuildingScreenDescription"
-msgid "Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor."
-msgstr "Показує монітори й датчики мережі або лише вибрані вами. Ставиться на стіну або підлогу."
+msgid "{0} x {1} m. Lists the monitors and sensors of a network, or the ones you pick. Goes on a wall or a floor."
+msgstr "{0} x {1} м. Показує монітори й датчики мережі або лише вибрані вами. Ставиться на стіну або підлогу."
 
 #: HypermonitorsBuildings.cpp
 msgctxt "Hypermonitors,BuildingSensor"
