@@ -22,7 +22,9 @@ import bpy
 from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent / "tools/blender-parts"))
+TOP = next(p for p in ROOT.parents if (p / "tools/blender-parts").exists())  # the satisfactory folder, from a worktree too
+sys.path.insert(0, str(TOP / "tools/blender-parts"))
+from icons import shoot  # noqa: E402
 from parts import *  # noqa: E402,F403
 
 # The status light, sRGB: make-assets.py reads the same list from models.json. Off is dim, not black, so it still reads as a light.
@@ -322,7 +324,7 @@ def build(name):
 
 
 # --- What the displays show in renders: letters and bars, never exported ---------------------------------------------------
-FONT_FILE = ROOT.parent / "teleportlogistics/assets/vendor/OpenSans/OpenSans-Bold.ttf"
+FONT_FILE = TOP / "teleportlogistics/assets/vendor/OpenSans/OpenSans-Bold.ttf"
 INK = {"text": (.80, .80, .80), "dim": (.33, .33, .35), "good": (.06, .85, .12), "warn": (1, .38, .02), "bad": (1, .05, .03), "track": (.045, .045, .05),
        "back": (.006, .007, .009)}
 
@@ -400,32 +402,22 @@ def mock_screen(width, height, columns, rows):
     return m.objects
 
 
-def mock_board(width, height, tiles):
-    """A Board: (column, row, columns, rows, name, value, share, colour) on a 12 x 6 grid; a heading has no value."""
-    w, h = width - 2 * RIM, height - 2 * RIM
-    m, down = Mock(14.5, 0, w, h), 1 if height < 200 else 6
-    for x, y, wide, high, name, value, share, colour in tiles:
-        tw, th = w / 12 * wide - h * .016, h / down * high - h * .016
-        cx, cy = -w / 2 + w / 12 * (x + wide / 2), h / 2 - h / down * (y + high / 2)
-        if not value:
-            m.text(cx - tw / 2 + th * .08, cy - th * .05, th * .62, name)
-            m.bar(cx, cy - th * .46, tw, th * .06, "warn")
-            continue
-        edge = h * .006
-        for sx, sy, bw, bh in ((0, th / 2, tw, edge), (0, -th / 2, tw, edge), (tw / 2, 0, edge, th), (-tw / 2, 0, edge, th)):
-            m.bar(cx + sx, cy + sy, bw, bh, "track" if colour != "bad" else "bad")
-        size, inner = min(th, tw * .55), tw * .88
-        m.text(cx - inner / 2, cy + th * .33, size * .17, name)
-        m.text(cx - inner / 2, cy, size * .4, value, "bad" if colour == "bad" else "text")
-        m.bar(cx, cy - th * .34, inner, size * .09, "track")
-        m.bar(cx - inner * (1 - share) / 2, cy - th * .34, inner * share, size * .09, colour)
+def mock_board(name, y, z, width, height, back=False):
+    """A finished display from assets/boards (make-boards.mjs), glowing as it is."""
+    m = Mock(y, z, width, height, back)
+    plane, material = m.objects[0], bpy.data.materials.new("board")
+    material.use_nodes = True
+    nodes, link = material.node_tree.nodes, material.node_tree.links.new
+    shader, image = nodes["Principled BSDF"], nodes.new("ShaderNodeTexImage")
+    image.image = bpy.data.images.load(str(ROOT / "assets/boards" / (name + ".png")), check_existing=True)
+    uv = plane.data.uv_layers.new(name="UVMap")
+    for loop, at in zip(uv.data, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        loop.uv = at
+    shader.inputs["Base Color"].default_value, shader.inputs["Specular IOR Level"].default_value = (0, 0, 0, 1), .15
+    link(image.outputs[0], shader.inputs["Emission Color"])
+    shader.inputs["Emission Strength"].default_value = 1.1
+    plane.data.materials[0] = material
     return m.objects
-
-
-BOARD = ((0, 0, 6, 1, "Power", "", 0, ""), (6, 0, 6, 1, "Iron", "", 0, ""), (0, 1, 4, 3, "Main grid", "1,820", .7, "good"), (4, 1, 2, 3, "Coal", "600", 1, "good"),
-         (6, 1, 6, 3, "Iron Ingots", "1,140", .9, "good"), (0, 4, 3, 2, "Fuel line", "480", .8, "warn"), (3, 4, 3, 2, "Water", "310", .78, "warn"),
-         (6, 4, 3, 2, "Wire", "86", .11, "bad"), (9, 4, 3, 2, "Plates", "3,120", .65, "warn"))
-STRIP = ((0, 0, 4, 1, "Iron Ingots", "1,140", .9, "good"), (4, 0, 4, 1, "Wire", "86", .11, "bad"), (8, 0, 4, 1, "Fuel line", "480", .8, "warn"))
 
 
 # --- Renders --------------------------------------------------------------------------------------------------------------
@@ -435,7 +427,7 @@ def start():
 
 def look(ours, light="Good"):
     # With the game's grunge where Hypermachines' export of it is there, as on the sister mods' icons.
-    exports = ROOT.parent / "hypermachines/vanilla/Exports/FactoryGame/Content/FactoryGame"
+    exports = TOP / "hypermachines/vanilla/Exports/FactoryGame/Content/FactoryGame"
     factory, glow = game_material("factory_look", exports=exports if exports.exists() else None), game_material("glow_look", glow=linear(LIGHTS[light]))
     shader = glow.node_tree.nodes["Principled BSDF"]  # the kit's strength of 3 washes out to white
     shader.inputs["Base Color"].default_value, shader.inputs["Emission Strength"].default_value = (0, 0, 0, 1), .9
@@ -481,14 +473,14 @@ GAME = "FactoryGame/Content/FactoryGame/Buildable/Factory/"
 def scene_belt(light="Good"):
     ours = build("PanelBelt")
     look(ours, light)
-    mock_reading(118, 60)
-    mock_reading(118, 60, True)
+    for back in (False, True):
+        mock_board("Monitor", 118, 60, WIDTH, HEIGHT, back)
     return ours
 
 
 def preview_belt():
     ours = scene_belt()
-    game_mesh(ROOT.parent / "hyperbelt/vanilla/SM_ConveyorBelt_Mk6.glb")
+    game_mesh(TOP / "hyperbelt/vanilla/SM_ConveyorBelt_Mk6.glb")
     slab((60, 0, 60), (60, 60, 100), (.4, .12, .04))  # the tallest thing a belt carries
     return ours
 
@@ -498,7 +490,7 @@ def preview_pipe():
     look(ours)
     mock_reading(8, 145, False, "Fuel line", "480", "m\u00b3/min", .8, "warn")
     mock_reading(8, 145, True, "Fuel line", "480", "m\u00b3/min", .8, "warn")
-    game_mesh(ROOT.parent / "hyperpipes/vanilla/Exports" / GAME / "Pipeline/Mesh/SM_Pipe.glb")
+    game_mesh(TOP / "hyperpipes/vanilla/Exports" / GAME / "Pipeline/Mesh/SM_Pipe.glb")
     return ours
 
 
@@ -585,17 +577,10 @@ def page_sensors():
     return ours
 
 
-def icon(name, make, direction):
-    """Transparent, at 1024 for the page and 512 and 256 for the build menu."""
+def icon(name, make, round_, up):
+    """The build menu's 512 and 256, with every mod's icon camera and light (tools/blender-parts/icons.py)."""
     start()
-    ours = make()
-    media = ROOT / "docs/media"
-    for size, path in ((1024, media / ("render-%s.png" % name.lower())), (512, ROOT / ("assets/icons/T_Hypermonitors%s_512.png" % name)),
-                       (256, ROOT / ("assets/icons/T_Hypermonitors%s_256.png" % name))):
-        if size == 1024 and name in ("ScreenHuge", "ScreenGiant", "ScreenStrip"):
-            continue  # no page or line-up shows these large
-        path.parent.mkdir(parents=True, exist_ok=True)
-        shot(path, ours, direction, size)
+    shoot(make(), {size: ROOT / ("assets/icons/T_Hypermonitors%s_%d.png" % (name, size)) for size in (512, 256)}, round_, up)
 
 
 def shot(path, ours, direction, size):
@@ -620,17 +605,19 @@ def icon_sensor():
 
 
 def icon_board(name, legs=True):
-    width, height = SCREENS[name][:2]
     ours = build(name) + (build(name + "Legs") if legs else [])
     look(ours)
-    mock_board(width, height, BOARD if height > 200 else STRIP)
+    width, height = SCREENS[name][:2]
+    mock_board(name, 14.5, 0, width - 2 * RIM, height - 2 * RIM)
     return ours
 
 
-def icon_screen(name, width, height, columns, rows, legs=True):
-    ours = build(name) + (build(name + "Legs") if legs else [])
+def icon_stand():
+    """The Inline Monitor on its own feet: of its mounts, the one whose display reads best at the build menu's 86 px."""
+    ours = build("PanelStand")
     look(ours)
-    mock_screen(width, height, columns, rows)
+    for back in (False, True):
+        mock_board("Monitor", 8, 120, WIDTH, HEIGHT, back)
     return ours
 
 
@@ -664,17 +651,14 @@ if arguments:
         ours = make()
         render_look(folder / name, directions, 900, ours, distance)
 else:
-    # Fewer rows than in the game, to read at the build menu's 85 px.
-    ICONS = {"Monitor": (scene_belt, (.55, -1, .55)), "Sensor": (icon_sensor, (.35, -1, .55)),
-             "Screen": (lambda: icon_screen("Screen", 400, 300, 1, 5), (.45, -1, .22)),
-             "ScreenLarge": (lambda: icon_screen("ScreenLarge", 800, 400, 2, 5), (.45, -1, .22)),
-             "ScreenHuge": (lambda: icon_board("ScreenHuge"), (.45, -1, .22)),
-             "ScreenGiant": (lambda: icon_board("ScreenGiant"), (.45, -1, .22)),
-             "ScreenStrip": (lambda: icon_board("ScreenStrip", False), (.45, -1, .22))}
-    PAGE = {"pipe": (lambda: page_mount("PanelPipe", "Good", ("Fuel line", "480", "m\u00b3/min", .8, "warn"), (8, 145)), (.5, -1, .3)),
+    ICONS = {"Monitor": (icon_stand, 29, 24), "Sensor": (icon_sensor, 45, 24),
+             **{name: (lambda name=name: icon_board(name, name != "ScreenStrip"), 30, 14) for name in SCREENS}}
+    PAGE = {"monitor": (scene_belt, (.55, -1, .55)), "sensor": (icon_sensor, (.35, -1, .55)),
+            "screen": (lambda: icon_board("Screen"), (.45, -1, .22)), "screenlarge": (lambda: icon_board("ScreenLarge"), (.45, -1, .22)),
+            "pipe": (lambda: page_mount("PanelPipe", "Good", ("Fuel line", "480", "m\u00b3/min", .8, "warn"), (8, 145)), (.5, -1, .3)),
             "wall": (lambda: page_mount("PanelWall", "Warn", ("Iron Rod, Constructor", "0", "items/min", 0, "warn"), (12, 0), False), (.5, -1, .3)),
             "stand": (lambda: page_mount("PanelStand", "Bad", ("Steel Ingot, Foundry", "12", "items/min", .27, "bad"), (8, 120)), (.5, -1, .3)),
-            "screen-wall": (lambda: icon_screen("Screen", 400, 300, 1, 5, False), (.45, -1, .22)),
+            "screen-wall": (lambda: icon_board("Screen", False), (.45, -1, .22)),
             "sensors": (page_sensors, (0, -1, .45))}
     # ICONS=Monitor,pipe renders only those, so several can run side by side.
     wanted = os.environ.get("ICONS", ",".join([*ICONS, *PAGE])).split(",")
