@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "FGFactoryClipboard.h"
+#include "FGIconLibrary.h"
 #include "HypermonitorsTypes.generated.h"
 
 class AFGBuildable;
@@ -22,9 +23,10 @@ enum class EHypermonitorsKind : uint8
     Tank,         // m³
     PowerStorage, // MWh
     Grid,         // MW used, of capacity
-    Consumer,     // MW: a building that makes nothing
+    Consumer,     // its name and what it is doing: a building that makes and holds nothing. Its MW hardly change, so they are only a choice
     Sink,         // items/min sunk
-    DronePort     // items/min that drones bring and take. Saved by number, so new kinds go last.
+    DronePort,    // items/min that drones bring and take
+    Flow          // items/min or m³/min through another mod's building that counts them itself. Saved by number, so new kinds go last.
 };
 
 UENUM()
@@ -41,7 +43,13 @@ enum class EHypermonitorsStatus : uint8
     Flying,
     Docked,
     NoFuel,
-    Blocked // can't unload
+    Blocked, // can't unload
+    Ready,   // Consumer: on and waiting
+    // Why a machine or Flow building stands still, where that shows
+    NotConnected,
+    NothingChosen,
+    Full,   // nothing takes what it has
+    NoInput // sent by number, so new ones go last
 };
 
 /** Which number a sensor reads. AHypermonitorsSensor::MetricsOf says which a kind has. Saved by number, so new ones go last. */
@@ -57,7 +65,7 @@ enum class EHypermonitorsMetric : uint8
     Produced,  // MW on the grid
     Points,    // a minute
     Coupons,   // a minute
-    Stock,     // items brought to a drone port and not taken yet
+    Stock,     // items brought to a drone port and not taken yet, or what a Flow building holds
     RoundTrip, // s
     Distance   // m the port's drone still has to fly
 };
@@ -106,7 +114,7 @@ struct HYPERMONITORS_API FHypermonitorsReading
     /** What Value could be at most; 0 when unknown (no bar). */
     UPROPERTY()
     float Max = 0.f;
-    /** Machine, Consumer: MW used. Grid: MW produced. Storage, Tank: net change a minute. PowerStorage: MW in (+) or out (-). Pipe: fill 0..1. Sink: points a minute. */
+    /** Machine, Consumer: MW used. Grid: MW produced. Storage, Tank: net change a minute. PowerStorage: MW in (+) or out (-). Pipe: fill 0..1. Flow: the same, or -1 if it holds nothing. Sink: points a minute. */
     UPROPERTY()
     float Extra = 0.f;
     /** Sink: what it adds to the coupons, a minute, at what the next one costs now. */
@@ -117,6 +125,9 @@ struct HYPERMONITORS_API FHypermonitorsReading
     TSubclassOf<UFGItemDescriptor> Item;
     UPROPERTY()
     bool bMixed = false;
+    /** Flow: it moves a fluid, also while Item is unknown. */
+    UPROPERTY()
+    bool bFluid = false;
     /** The class of the building it is attached to, for its name. */
     UPROPERTY()
     TSubclassOf<AFGBuildable> Target;
@@ -133,6 +144,15 @@ struct HYPERMONITORS_API FHypermonitorsReading
     FString Place;
     UPROPERTY()
     float Away = 0.f;
+    /** Another mod's building: the name its player gave it, and the route or network it is on. The route is that mod's own text, which
+     *  replicates with its translation key, so each client reads it in its language. */
+    UPROPERTY()
+    FString Title;
+    UPROPERTY()
+    FText Route;
+    /** The icon its network was given, one of the game's sign icons. Unset: none. */
+    UPROPERTY()
+    FPersistentGlobalIconId Icon;
 
     /** The same reading, showing its main number. */
     FHypermonitorsReading Main() const
@@ -148,12 +168,14 @@ struct HYPERMONITORS_API FHypermonitorsReading
     /** Nothing moves: an idle or paused machine, an empty or standing belt or pipe. */
     bool IsStopped() const
     {
-        return Status == EHypermonitorsStatus::Idle || Status == EHypermonitorsStatus::Paused || Status == EHypermonitorsStatus::Blocked ||
+        return Status == EHypermonitorsStatus::Idle || Status == EHypermonitorsStatus::Paused || Status == EHypermonitorsStatus::Blocked || Status >= EHypermonitorsStatus::NotConnected ||
                ((Kind == EHypermonitorsKind::Belt || Kind == EHypermonitorsKind::Pipe) && Base <= 0.f);
     }
     bool IsOut() const { return Status == EHypermonitorsStatus::NoPower || Status == EHypermonitorsStatus::NoFuel; }
+    /** It shows what it is doing, in words. Value is still its MW, for alarms, order and the graph. */
+    bool IsState() const { return Kind == EHypermonitorsKind::Consumer && Metric == EHypermonitorsMetric::Main; }
     /** 0..1, or -1 without a Max. */
-    float Share() const { return Max > 0.f ? FMath::Clamp(Value / Max, 0.f, 1.f) : -1.f; }
+    float Share() const { return Max > 0.f && !IsState() ? FMath::Clamp(Value / Max, 0.f, 1.f) : -1.f; }
     /** Item is a liquid or gas, so amounts of it are m³. */
     bool IsFluid() const;
 };
@@ -368,9 +390,17 @@ class HYPERMONITORS_API UHypermonitorsScreenClipboard : public UFGFactoryClipboa
 namespace HypermonitorsText
 {
 HYPERMONITORS_API FText NetworkName(const FString &Network);
-/** The player's name for it, or what it reads: "Fuel, Pipeline Mk.2". */
+/** What it is on, short: "Item Spawner", without the "Hyper" that every mod of the series puts in front. Empty without a building. */
+HYPERMONITORS_API FText Machine(const FHypermonitorsReading &Reading);
+/** The first line: the player's name for it or for the building, else the building. */
+HYPERMONITORS_API FText Title(const FString &Name, const FHypermonitorsReading &Reading);
+/** Under the title: which building if a name hides that, what it moves, and its route. */
+HYPERMONITORS_API FText Subject(const FString &Name, const FHypermonitorsReading &Reading);
+/** Is it doing its job: "Running · 98% of 780 items/min". */
+HYPERMONITORS_API FText Summary(const FHypermonitorsReading &Reading);
+/** All in one line, for lists and windows: the player's name for it, or "Pipeline Mk.2, Fuel". */
 HYPERMONITORS_API FText Name(const FString &Name, const FHypermonitorsReading &Reading);
-/** "600 m³/min", "30 MW", "1,200 / 2,400" (storage). */
+/** "600 m³/min", "30 MW", "1,200 / 2,400" (storage), "Ready" (IsState). */
 HYPERMONITORS_API FText Value(const FHypermonitorsReading &Reading);
 /** Number and unit only, for alarm boxes, totals and the graph. */
 HYPERMONITORS_API FText Amount(const FHypermonitorsReading &Reading, float Value);
@@ -378,7 +408,7 @@ HYPERMONITORS_API FText Amount(const FHypermonitorsReading &Reading, float Value
 HYPERMONITORS_API FText Metric(const FHypermonitorsReading &Reading);
 HYPERMONITORS_API FText Unit(const FHypermonitorsReading &Reading);
 /** The second line: item, status, MW, fill, time to empty... whichever apply, joined with " · ". */
-HYPERMONITORS_API FText Detail(const FHypermonitorsReading &Reading);
+HYPERMONITORS_API FText Detail(const FHypermonitorsReading &Reading, bool bSubject = true); // false: without what Subject says
 HYPERMONITORS_API FText Status(const FHypermonitorsReading &Reading);
 /** Rows added up per item and unit (Kind + Item), biggest group first; a group of one is left out. */
 HYPERMONITORS_API TArray<FHypermonitorsRow> Totals(const TArray<FHypermonitorsRow> &Rows);

@@ -32,5 +32,9 @@ screen, so that is what this is for. Use a copy of a save.
 24. **Opened later.** Start in single player with a screen of steady readings, then open the session: the player who joins sees the same rows.
 25. **Hyperstorage tank.** A monitor on one shows how full it is, the fluid, and the gain or loss while it fills.
 26. **Ribs.** Inline Monitors on the sides of a few machines stand in front of ribs and pipes. Ones placed before stay where they were.
+27. **Teleporters.** Name an Item Teleporter, give it a route and put a monitor on it. It shows items a minute, "item, your name" and the channel and route. Rename it, change the route, pause the route: the monitor follows within a second or two. Set it to show Contents.
+28. **Hyperspawner and Hyperdepot.** A monitor on a spawner, a sink, a Depot Port and a Hyper Uploader each show a rate.
+29. **Names first.** Every display and row starts with the machine ("Item Spawner", "Constructor"), with the item under it, and no name is cut off, in German and Russian too. A spawner with nothing chosen says "Nothing chosen", one without a belt "Not connected", a machine without ingredients "Nothing coming in" and one with a full output "Output blocked".
+30. **Buildings that make nothing.** A monitor on a Personnel Teleporter, a Teleporter Hub, a train station and a jump pad shows its name big, its network's icon if it has one, and "Ready" or "No power" under it, in all three looks. Power used is a choice. A truck station and a freight platform show what is in them.
 
 Worth a screenshot if off: display too bright, dark, blurred or mirrored; text cut off; a model floating or sunk in.

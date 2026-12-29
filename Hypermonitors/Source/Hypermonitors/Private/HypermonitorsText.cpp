@@ -59,6 +59,26 @@ FText KindName(const FHypermonitorsReading &Reading)
 
 FText MixedItems() { return NSLOCTEXT("Hypermonitors", "TextMixed", "Mixed items"); }
 
+/** Mixed, or empty without one. */
+FText ItemName(const FHypermonitorsReading &Reading)
+{
+    return Reading.bMixed ? MixedItems() : Reading.Item ? UFGItemDescriptor::GetItemName(Reading.Item) : FText::GetEmpty();
+}
+
+/** "Hyper Item Spawner", "Hyper-Container", "Conteneur Hyper Mk.2": the word on its own goes, wherever a language puts it. */
+FString WithoutHyper(const FString &Name)
+{
+    static const FString Word = TEXT("Hyper");
+    const int32 At = Name.Find(Word, ESearchCase::CaseSensitive), End = At + Word.Len();
+    if (At == INDEX_NONE || (At > 0 && Name[At - 1] != TEXT(' ')) || (End < Name.Len() && Name[End] != TEXT(' ') && Name[End] != TEXT('-')))
+        return Name;
+    FString Out = (Name.Left(At) + Name.Mid(End + 1)).TrimStartAndEnd();
+    if (Out.IsEmpty())
+        return Name;
+    Out[0] = FChar::ToUpper(Out[0]);
+    return Out;
+}
+
 /** Trimmed, without control characters (a line break in a name would break every list), and at most Max long. */
 void CleanLine(FString &Line, int32 Max)
 {
@@ -120,11 +140,53 @@ FText HypermonitorsText::Name(const FString &Name, const FHypermonitorsReading &
 {
     if (!Name.IsEmpty())
         return FText::FromString(Name);
-    const FText Item = Reading.bMixed ? HypermonitorsWords::MixedItems() : Reading.Item ? UFGItemDescriptor::GetItemName(Reading.Item) : FText::GetEmpty();
-    const AFGBuildable *Building = Reading.Target ? Reading.Target.GetDefaultObject() : nullptr;
-    if (!Building)
-        return Item.IsEmpty() ? HypermonitorsWords::KindName(Reading) : Item;
-    return Item.IsEmpty() ? Building->mDisplayName : FText::Format(NSLOCTEXT("Hypermonitors", "TextItemAtBuilding", "{0}, {1}"), Item, Building->mDisplayName);
+    const FText Item = HypermonitorsWords::ItemName(Reading), Where = Title(Name, Reading);
+    return Item.IsEmpty() || !Reading.Target ? Where : FText::Format(NSLOCTEXT("Hypermonitors", "TextItemAtBuilding", "{0}, {1}"), Where, Item);
+}
+
+FText HypermonitorsText::Machine(const FHypermonitorsReading &Reading)
+{
+    if (!Reading.Target)
+        return FText::GetEmpty();
+    const FText &Full = Reading.Target.GetDefaultObject()->mDisplayName;
+    if (Reading.Target->GetPathName().StartsWith(TEXT("/Game/")))
+        return Full;
+    return FText::FromString(HypermonitorsWords::WithoutHyper(Full.ToString()));
+}
+
+FText HypermonitorsText::Title(const FString &Name, const FHypermonitorsReading &Reading)
+{
+    if (!Name.IsEmpty())
+        return FText::FromString(Name);
+    if (Reading.Target)
+        return Reading.Title.IsEmpty() ? Machine(Reading) : FText::FromString(Reading.Title);
+    const FText Item = HypermonitorsWords::ItemName(Reading);
+    return Item.IsEmpty() ? HypermonitorsWords::KindName(Reading) : Item;
+}
+
+FText HypermonitorsText::Subject(const FString &Name, const FHypermonitorsReading &Reading)
+{
+    if (!Reading.Target)
+        return FText::GetEmpty();
+    TArray<FText> Parts;
+    if (!Name.IsEmpty() || !Reading.Title.IsEmpty())
+        Parts.Add(Machine(Reading));
+    Parts.Add(HypermonitorsWords::ItemName(Reading));
+    Parts.Add(Reading.Route);
+    Parts.RemoveAll([](const FText &Each) { return Each.IsEmpty(); });
+    return FText::Join(INVTEXT(" · "), Parts);
+}
+
+FText HypermonitorsText::Summary(const FHypermonitorsReading &Reading)
+{
+    TArray<FText> Parts;
+    if (Reading.Metric != EHypermonitorsMetric::Main)
+        Parts.Add(Metric(Reading));
+    if (const FText State = Status(Reading); !State.IsEmpty())
+        Parts.Add(State);
+    if (Reading.Share() >= 0.f && Reading.Metric != EHypermonitorsMetric::Percent && !Reading.IsOut() && !Reading.IsStopped())
+        Parts.Add(FText::Format(NSLOCTEXT("Hypermonitors", "UiShareOf", "{0} of {1}"), FText::AsPercent(Reading.Share()), Amount(Reading, Reading.Max)));
+    return FText::Join(INVTEXT(" · "), Parts);
 }
 
 FText HypermonitorsText::Metric(const FHypermonitorsReading &Reading)
@@ -151,6 +213,8 @@ FText HypermonitorsText::Metric(const FHypermonitorsReading &Reading)
     case EHypermonitorsMetric::Coupons:
         return NSLOCTEXT("Hypermonitors", "MetricCoupons", "Coupons");
     case EHypermonitorsMetric::Stock:
+        if (Reading.Kind == EHypermonitorsKind::Flow)
+            return NSLOCTEXT("Hypermonitors", "MetricContents", "Contents");
         return NSLOCTEXT("Hypermonitors", "MetricStock", "Delivered stock");
     case EHypermonitorsMetric::RoundTrip:
         return NSLOCTEXT("Hypermonitors", "MetricRoundTrip", "Round trip");
@@ -161,6 +225,10 @@ FText HypermonitorsText::Metric(const FHypermonitorsReading &Reading)
     }
     switch (Reading.Kind)
     {
+    case EHypermonitorsKind::Flow:
+        if (!Reading.IsFluid())
+            return NSLOCTEXT("Hypermonitors", "MetricItems", "Items a minute");
+        [[fallthrough]];
     case EHypermonitorsKind::Pipe:
         return NSLOCTEXT("Hypermonitors", "MetricFlow", "Flow");
     case EHypermonitorsKind::Machine:
@@ -172,8 +240,9 @@ FText HypermonitorsText::Metric(const FHypermonitorsReading &Reading)
         return NSLOCTEXT("Hypermonitors", "MetricContents", "Contents");
     case EHypermonitorsKind::PowerStorage:
         return NSLOCTEXT("Hypermonitors", "MetricCharge", "Charge");
-    case EHypermonitorsKind::Grid:
     case EHypermonitorsKind::Consumer:
+        return NSLOCTEXT("Hypermonitors", "MetricStatus", "Status");
+    case EHypermonitorsKind::Grid:
         return NSLOCTEXT("Hypermonitors", "TextConsumers", "Power used");
     default:
         return NSLOCTEXT("Hypermonitors", "MetricItems", "Items a minute");
@@ -212,6 +281,7 @@ FText HypermonitorsText::Unit(const FHypermonitorsReading &Reading)
     switch (Reading.Kind)
     {
     case EHypermonitorsKind::Machine:
+    case EHypermonitorsKind::Flow:
         if (!Reading.IsFluid())
             break;
         [[fallthrough]];
@@ -247,7 +317,7 @@ FText HypermonitorsText::Amount(const FHypermonitorsReading &Reading, float Valu
         Options.MaximumFractionalDigits = 2;
         Number = FText::AsNumber(Value, &Options);
     }
-    if ((Reading.Kind == EHypermonitorsKind::Storage && Reading.Metric == Main) || Reading.Metric == Stock || (Reading.Metric == FuelLeft && !Reading.IsFluid()))
+    if ((Reading.Kind == EHypermonitorsKind::Storage && Reading.Metric == Main) || ((Reading.Metric == Stock || Reading.Metric == FuelLeft) && !Reading.IsFluid()))
         return FText::Format(NSLOCTEXT("Hypermonitors", "TextItemCount", "{0} {0}|plural(one=item,other=items)"), FMath::RoundToInt64(Value));
     return Reading.Kind == EHypermonitorsKind::None ? Number : FText::Format(NSLOCTEXT("Hypermonitors", "TextAmount", "{0} {1}"), Number, Unit(Reading));
 }
@@ -256,6 +326,8 @@ FText HypermonitorsText::Value(const FHypermonitorsReading &Reading)
 {
     if (Reading.Kind == EHypermonitorsKind::None)
         return INVTEXT("-");
+    if (Reading.IsState())
+        return Status(Reading);
     if (Reading.Max <= 0.f)
         return Amount(Reading, Reading.Value);
     const FText Now = HypermonitorsWords::Number(Reading.Value), Max = HypermonitorsWords::Number(Reading.Max);
@@ -293,12 +365,22 @@ FText HypermonitorsText::Status(const FHypermonitorsReading &Reading)
         return NSLOCTEXT("Hypermonitors", "StatusNoFuel", "No fuel");
     case EHypermonitorsStatus::Blocked:
         return NSLOCTEXT("Hypermonitors", "StatusBlocked", "Can't unload");
+    case EHypermonitorsStatus::Ready:
+        return NSLOCTEXT("Hypermonitors", "StatusReady", "Ready");
+    case EHypermonitorsStatus::NotConnected:
+        return NSLOCTEXT("Hypermonitors", "StatusNotConnected", "Not connected");
+    case EHypermonitorsStatus::NothingChosen:
+        return NSLOCTEXT("Hypermonitors", "StatusNothingChosen", "Nothing chosen");
+    case EHypermonitorsStatus::Full:
+        return NSLOCTEXT("Hypermonitors", "StatusFull", "Output blocked");
+    case EHypermonitorsStatus::NoInput:
+        return NSLOCTEXT("Hypermonitors", "StatusNoInput", "Nothing coming in");
     default:
-        return FText::GetEmpty();
+        return Reading.IsStopped() ? NSLOCTEXT("Hypermonitors", "StatusIdle", "Idle") : FText::GetEmpty(); // a standing belt or pipe
     }
 }
 
-FText HypermonitorsText::Detail(const FHypermonitorsReading &Reading)
+FText HypermonitorsText::Detail(const FHypermonitorsReading &Reading, bool bSubject)
 {
     using namespace HypermonitorsWords;
     using enum EHypermonitorsMetric;
@@ -310,25 +392,33 @@ FText HypermonitorsText::Detail(const FHypermonitorsReading &Reading)
         if (Reading.Kind != EHypermonitorsKind::Consumer)
             Parts.Add(Value(Reading.Main()));
     }
+    if (bSubject && !Reading.Route.IsEmpty()) // early: a display cuts the end off
+        Parts.Add(Reading.Route);
     const auto AddItem = [&] {
-        if (Reading.bMixed)
-            Parts.Add(MixedItems());
-        else if (Reading.Item)
-            Parts.Add(UFGItemDescriptor::GetItemName(Reading.Item));
+        if (const FText Item = ItemName(Reading); bSubject && !Item.IsEmpty())
+            Parts.Add(Item);
     };
     if (Reading.Kind != EHypermonitorsKind::DronePort) // there, after where its drone is: a display cuts the end off
         AddItem();
-    if (const FText State = Status(Reading); !State.IsEmpty())
+    if (const FText State = Status(Reading); !State.IsEmpty() && !Reading.IsState()) // there it is the value
         Parts.Add(State);
     const auto Megawatts = [&Reading] { return FText::Format(NSLOCTEXT("Hypermonitors", "TextMegawatts", "{0} MW"), Number(FMath::Abs(Reading.Extra))); };
     switch (Reading.Kind)
     {
+    case EHypermonitorsKind::Consumer:
+        if (Reading.IsState())
+            Parts.Add(Megawatts());
+        break;
     case EHypermonitorsKind::Machine:
         if (Reading.BaseMax > 0.f && Reading.Metric != Percent)
             Parts.Add(FText::Format(NSLOCTEXT("Hypermonitors", "TextEfficiency", "{0} efficiency"), FText::AsPercent(Reading.Main().Share())));
         if (Reading.Extra > 0.f && Reading.Metric != Power)
             Parts.Add(Megawatts());
         break;
+    case EHypermonitorsKind::Flow:
+        if (Reading.Extra < 0.f || Reading.Metric == Stock)
+            break;
+        [[fallthrough]];
     case EHypermonitorsKind::Pipe:
         if (Reading.Metric != Percent)
             Parts.Add(FText::Format(NSLOCTEXT("Hypermonitors", "TextFill", "{0} full"), FText::AsPercent(Reading.Extra)));
@@ -394,13 +484,15 @@ TArray<FHypermonitorsRow> HypermonitorsText::Totals(const TArray<FHypermonitorsR
     TArray<FGroup> Groups;
     for (const FHypermonitorsRow &Row : Rows)
     {
-        const FHypermonitorsReading &From = Row.Reading;
+        FHypermonitorsReading From = Row.Reading;
+        if (From.IsState()) // only their power adds up
+            From.Metric = EHypermonitorsMetric::Power;
         // Two poles on one grid read the same power, so grids don't add up.
-        // Nor do shares and trips; and what drones carry is seen at both ports.
+        // Nor do shares and trips; and what drones or teleporters carry is seen at both ends.
         using enum EHypermonitorsMetric;
         const bool bMain = From.Metric == Main;
         if (From.Kind == EHypermonitorsKind::None || From.Kind == EHypermonitorsKind::Grid || From.Metric == Percent || From.Metric == RoundTrip || From.Metric == Distance ||
-            (From.Kind == EHypermonitorsKind::DronePort && bMain))
+            ((From.Kind == EHypermonitorsKind::DronePort || From.Kind == EHypermonitorsKind::Flow) && bMain))
             continue;
         const bool bGenerator = From.Kind == EHypermonitorsKind::Generator && bMain, bUsed = From.Metric == Power;
         const bool bPower = bGenerator || bUsed || From.Kind == EHypermonitorsKind::Consumer || From.Kind == EHypermonitorsKind::PowerStorage;
@@ -416,6 +508,7 @@ TArray<FHypermonitorsRow> HypermonitorsText::Totals(const TArray<FHypermonitorsR
             Group->Row.Reading.Kind = From.Kind;
             Group->Row.Reading.Metric = From.Metric;
             Group->Row.Reading.bMixed = From.bMixed && !bUsed;
+            Group->Row.Reading.bFluid = From.bFluid;
             // All generators make the same thing, whatever they burn.
             if (!bGenerator && !bUsed)
                 Group->Row.Reading.Item = From.Item;

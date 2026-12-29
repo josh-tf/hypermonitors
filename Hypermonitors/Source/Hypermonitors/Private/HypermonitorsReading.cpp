@@ -1,6 +1,7 @@
 // Measuring: what a sensor's target does now. Server only; no text here (docs/design.md, "Rules").
 #include "Buildables/FGBuildableCircuitSwitch.h"
 #include "Buildables/FGBuildableConveyorBelt.h"
+#include "Buildables/FGBuildableDockingStation.h"
 #include "Buildables/FGBuildableDroneStation.h"
 #include "Buildables/FGBuildableFactory.h"
 #include "Buildables/FGBuildableGenerator.h"
@@ -10,12 +11,17 @@
 #include "Buildables/FGBuildablePipeReservoir.h"
 #include "Buildables/FGBuildablePipeline.h"
 #include "Buildables/FGBuildablePipelineAttachment.h"
+#include "Buildables/FGBuildablePortal.h"
+#include "Buildables/FGBuildablePortalSatellite.h"
 #include "Buildables/FGBuildablePowerPole.h"
 #include "Buildables/FGBuildablePowerStorage.h"
+#include "Buildables/FGBuildableFrackingExtractor.h"
 #include "Buildables/FGBuildableResourceExtractor.h"
 #include "Buildables/FGBuildableConveyorLift.h"
 #include "Buildables/FGBuildableResourceSink.h"
+#include "Buildables/FGBuildableRailroadStation.h"
 #include "Buildables/FGBuildableStorage.h"
+#include "Buildables/FGBuildableTrainPlatformCargo.h"
 #include "FGDroneStationInfo.h"
 #include "FGDroneVehicle.h"
 #include "FGFactoryConnectionComponent.h"
@@ -27,11 +33,17 @@
 #include "FGPowerInfoComponent.h"
 #include "FGRecipe.h"
 #include "FGResourceSinkSubsystem.h"
+#include "FGTrainStationIdentifier.h"
 #include "HypermonitorsBuildings.h"
 #include "Resources/FGExtractableResourceInterface.h"
 #include "Resources/FGItemDescriptor.h"
 #include "Resources/FGResourceDescriptor.h"
+#include "WheeledVehicles/FGDockingStationIdentifier.h"
 
+namespace HypermonitorsWords
+{
+void CleanLine(FString &Line, int32 Max); // HypermonitorsText.cpp
+}
 namespace HypermonitorsMeasuring
 {
 // Fresh counts say nothing yet, so no alarm for this long after a load or a new target.
@@ -85,9 +97,43 @@ EHypermonitorsStatus StatusOf(const AFGBuildableFactory &Machine)
 {
     if (Machine.IsProductionPaused())
         return EHypermonitorsStatus::Paused;
-    if (Machine.RunsOnPower() && !Machine.HasPower())
+    // The machine's own flag is set in the game's Factory_Tick, which a mod's building may replace (Personnel Teleporters do).
+    const UFGPowerInfoComponent *Power = Machine.GetPowerInfo();
+    if (Machine.RunsOnPower() && !Machine.HasPower() && !(Power && Power->IsConnected() && Power->HasPower() && !Power->IsFuseTriggered()))
         return EHypermonitorsStatus::NoPower;
     return Machine.IsProducing() ? EHypermonitorsStatus::Running : EHypermonitorsStatus::Idle;
+}
+
+/** Truck stations and freight platforms hold what vehicles bring and take. */
+bool IsStation(const AFGBuildable &Building) { return Building.IsA<AFGBuildableDockingStation>() || Building.IsA<AFGBuildableTrainPlatformCargo>(); }
+bool IsFluidStation(const AFGBuildable &Building)
+{
+    if (const auto *Trucks = Cast<AFGBuildableDockingStation>(&Building))
+        return Trucks->GetDockingStationResourceForm() == EResourceForm::RF_LIQUID || Trucks->GetDockingStationResourceForm() == EResourceForm::RF_GAS;
+    const auto *Type = FindFProperty<FEnumProperty>(Building.GetClass(), TEXT("mFreightCargoType")); // protected
+    return Type && Type->GetUnderlyingProperty()->GetUnsignedIntPropertyValue(Type->ContainerPtrToValuePtr<void>(&Building)) == uint64(EFreightCargoType::FCT_Liquid);
+}
+template <class T> EHypermonitorsStatus TransferOf(const T &Station)
+{
+    const EHypermonitorsStatus Is = StatusOf(Station);
+    return Is == EHypermonitorsStatus::Paused || Is == EHypermonitorsStatus::NoPower ? Is
+           : !Station.IsLoadUnloading()                                                ? EHypermonitorsStatus::None
+           : Station.GetIsInLoadMode()                                                 ? EHypermonitorsStatus::Loading
+                                                                                       : EHypermonitorsStatus::Unloading;
+}
+const UFGInventoryComponent *BoxOf(const AFGBuildable &Building, EHypermonitorsStatus &Status)
+{
+    if (const auto *Trucks = Cast<AFGBuildableDockingStation>(&Building))
+    {
+        Status = TransferOf(*Trucks);
+        return Trucks->GetInventory();
+    }
+    if (const auto *Freight = Cast<AFGBuildableTrainPlatformCargo>(&Building))
+    {
+        Status = TransferOf(*Freight);
+        return Freight->GetInventory();
+    }
+    return const_cast<AFGBuildableStorage *>(CastChecked<AFGBuildableStorage>(&Building))->GetStorageInventory();
 }
 
 UFGPowerCircuit *CircuitOf(AFGBuildable *Building)
@@ -135,6 +181,158 @@ UFunction *TankFunction(const AFGBuildable &Building)
     UFunction *Found = Building.FindFunction(TEXT("GetTankReading"));
     return Found && Found->NumParms == 3 && Found->ParmsSize == sizeof(FTankReading) ? Found : nullptr;
 }
+
+/** The same for a building that moves things without a belt or pipe of its own to read, which counts them itself (docs/design.md, "Other mods"):
+ *  void GetFlowReading(double &Moved, float &Most, float &Content, float &MaxContent, bool &bFluid, bool &bOff, TSubclassOf<UFGItemDescriptor> &Item) const */
+struct FFlowReading
+{
+    double Moved = 0.; // ever, items or m³; from zero again whenever it likes
+    float Most = 0.f;  // a minute; 0: no limit of its own
+    float Content = 0.f, MaxContent = 0.f; // MaxContent 0: it holds nothing worth showing
+    bool bFluid = false, bOff = false; // bOff: a player turned it off
+    TSubclassOf<UFGItemDescriptor> Item; // the last to move
+};
+/** A Blueprint made from one of the game's classes can't have it, so there its mod has it as a static function, with the building in front, in
+ *  a class named <Mod>Readings. */
+struct FFlowOfReading
+{
+    const AFGBuildable *Building = nullptr;
+    FFlowReading Flow;
+};
+UFunction *FlowFunction(const AFGBuildable &Building)
+{
+    // By class, as every building asks. Game thread only.
+    static TMap<TObjectKey<UClass>, TWeakObjectPtr<UFunction>> Known;
+    UClass *Class = Building.GetClass();
+    if (const TWeakObjectPtr<UFunction> *Has = Known.Find(Class))
+        return Has->Get();
+    UFunction *Found = Class->FindFunctionByName(TEXT("GetFlowReading"));
+    if (Found && (Found->NumParms != 7 || Found->ParmsSize != sizeof(FFlowReading)))
+        Found = nullptr;
+    FString Mod = Class->GetPackage()->GetName(); // "/Hyperdepot/Build_HyperdepotPort"
+    Mod.RemoveFromStart(TEXT("/"));
+    if (int32 End = INDEX_NONE; !Found && Mod.FindChar(TEXT('/'), End))
+    {
+        Mod.LeftInline(End);
+        const UClass *Readings = FindObject<UClass>(nullptr, *FString::Printf(TEXT("/Script/%s.%sReadings"), *Mod, *Mod));
+        Found = Readings ? Readings->FindFunctionByName(TEXT("GetFlowReadingOf")) : nullptr;
+        if (Found && (!Found->HasAnyFunctionFlags(FUNC_Static) || Found->NumParms != 8 || Found->ParmsSize != sizeof(FFlowOfReading)))
+            Found = nullptr;
+    }
+    Known.Add(Class, Found);
+    return Found;
+}
+FFlowReading FlowOf(AFGBuildable &Building)
+{
+    FFlowOfReading Asked;
+    Asked.Building = &Building;
+    if (UFunction *Flow = FlowFunction(Building))
+    {
+        if (Flow->HasAnyFunctionFlags(FUNC_Static))
+            Flow->GetOwnerClass()->GetDefaultObject()->ProcessEvent(Flow, &Asked);
+        else
+            Building.ProcessEvent(Flow, &Asked.Flow);
+    }
+    return Asked.Flow;
+}
+
+/** From its ports: what stands still has nothing on them, nothing to send, no room, or nothing arriving. */
+EHypermonitorsStatus WhyNoFlow(const AFGBuildable &Building, const FFlowReading &Says)
+{
+    bool bIn = false, bOut = false, bConnected = false;
+    TInlineComponentArray<UFGFactoryConnectionComponent *> Belts(&Building);
+    for (const UFGFactoryConnectionComponent *Port : Belts)
+    {
+        bIn |= Port->GetDirection() == EFactoryConnectionDirection::FCD_INPUT;
+        bOut |= Port->GetDirection() == EFactoryConnectionDirection::FCD_OUTPUT;
+        bConnected |= Port->IsConnected();
+    }
+    TInlineComponentArray<UFGPipeConnectionComponent *> Pipes(&Building);
+    for (const UFGPipeConnectionComponent *Port : Pipes)
+    {
+        bIn |= Port->GetPipeConnectionType() == EPipeConnectionType::PCT_CONSUMER;
+        bOut |= Port->GetPipeConnectionType() == EPipeConnectionType::PCT_PRODUCER;
+        bConnected |= Port->IsConnected();
+    }
+    if (bIn == bOut) // none, or both: a guess
+        return EHypermonitorsStatus::Idle;
+    const bool bHolds = Says.MaxContent > 0.f;
+    if (bOut && !bHolds && !Says.Item)
+        return EHypermonitorsStatus::NothingChosen;
+    if (!bConnected)
+        return EHypermonitorsStatus::NotConnected;
+    return (bOut && !bHolds) || (bHolds && Says.Content >= Says.MaxContent * .95f) ? EHypermonitorsStatus::Full : EHypermonitorsStatus::NoInput;
+}
+
+/** An idle maker with power lacks a recipe or an ingredient; with those, only a full output stops it. */
+EHypermonitorsStatus WhyIdle(const AFGBuildableFactory &Machine)
+{
+    const auto *Maker = Cast<AFGBuildableManufacturer>(&Machine);
+    if (!Maker)
+        // A resource well's extractor also stands still while its well has no pressure.
+        return Machine.IsA<AFGBuildableResourceExtractor>() && !Machine.IsA<AFGBuildableFrackingExtractor>() ? EHypermonitorsStatus::Full : EHypermonitorsStatus::Idle;
+    if (!Maker->GetCurrentRecipe())
+        return EHypermonitorsStatus::NothingChosen;
+    const UFGInventoryComponent *Held = Maker->GetInputInventory();
+    for (const FItemAmount &Each : UFGRecipe::GetIngredients(&Machine, Maker->GetCurrentRecipe()))
+        if (!Held || Held->GetNumItems(Each.ItemClass) < Each.Amount)
+            return EHypermonitorsStatus::NoInput;
+    return EHypermonitorsStatus::Full;
+}
+
+/** Not another mod's that is made from one, which is never warmed up. */
+bool IsGamePortal(const AFGBuildable &Building) { return Building.IsA<AFGBuildablePortal>() || Building.IsA<AFGBuildablePortalSatellite>(); }
+
+/** What its player calls it, and the route or network it is on, of any building of another mod that has it:
+ *  void GetMonitorLabel(FText &Name, FText &Route) const */
+struct FMonitorLabel
+{
+    FText Name, Route;
+};
+void Label(AFGBuildable &Building, FHypermonitorsReading &Reading)
+{
+    const auto Name = [&Reading](const FText &Text) {
+        Reading.Title = Text.ToString();
+        HypermonitorsWords::CleanLine(Reading.Title, FHypermonitorsSensorSettings::MaxName);
+    };
+    // Rows go 50 to a message. Only a route too long to show loses its translation.
+    const auto Short = [](FText &Text) {
+        constexpr int32 MaxRoute = 120;
+        FString Line = Text.ToString();
+        if (Line.Len() <= MaxRoute)
+            return;
+        HypermonitorsWords::CleanLine(Line, MaxRoute);
+        Text = FText::FromString(Line);
+    };
+    // The game's own that players name.
+    FText Own;
+    if (const auto *Trains = Cast<AFGBuildableRailroadStation>(&Building); Trains && Trains->GetStationIdentifier())
+        Own = Trains->GetStationIdentifier()->GetStationName();
+    else if (const auto *Trucks = Cast<AFGBuildableDockingStation>(&Building); Trucks && Trucks->GetStationIdentifier())
+        Own = Trucks->GetStationIdentifier()->GetStationName();
+    else if (const auto *Portal = Cast<AFGBuildablePortalBase>(&Building); Portal && IsGamePortal(Building))
+    {
+        Own = Portal->GetPortalName();
+        if (const AFGBuildablePortalBase *Linked = Portal->GetLinkedPortal())
+        {
+            FString Route = Linked->GetPortalName().ToString();
+            HypermonitorsWords::CleanLine(Route, FHypermonitorsSensorSettings::MaxName);
+            Reading.Route = FText::FromString(Route);
+        }
+    }
+    Name(Own);
+    // And the icon of its network: void GetMonitorIcon(FPersistentGlobalIconId &Icon) const
+    if (UFunction *Icon = Building.FindFunction(TEXT("GetMonitorIcon")); Icon && Icon->NumParms == 1 && Icon->ParmsSize == sizeof(FPersistentGlobalIconId))
+        Building.ProcessEvent(Icon, &Reading.Icon);
+    UFunction *Found = Building.FindFunction(TEXT("GetMonitorLabel"));
+    if (!Found || Found->NumParms != 2 || Found->ParmsSize != sizeof(FMonitorLabel))
+        return;
+    FMonitorLabel Says;
+    Building.ProcessEvent(Found, &Says);
+    Name(Says.Name);
+    Reading.Route = Says.Route;
+    Short(Reading.Route);
+}
 } // namespace HypermonitorsMeasuring
 
 bool FHypermonitorsReading::DiffersFrom(const FHypermonitorsReading &Other) const
@@ -144,7 +342,8 @@ bool FHypermonitorsReading::DiffersFrom(const FHypermonitorsReading &Other) cons
         return By > 0.05f && By > 0.005f * FMath::Max(FMath::Abs(A), FMath::Abs(B));
     };
     return Kind != Other.Kind || Status != Other.Status || Alarm != Other.Alarm || Item != Other.Item || bMixed != Other.bMixed || Target != Other.Target ||
-           Metric != Other.Metric || Moved(Base, Other.Base) || Moved(BaseMax, Other.BaseMax) || Moved(Away, Other.Away) || !Place.Equals(Other.Place) ||
+           Metric != Other.Metric || Moved(Base, Other.Base) || Moved(BaseMax, Other.BaseMax) || Moved(Away, Other.Away) || !Place.Equals(Other.Place) || bFluid != Other.bFluid ||
+           Icon.IconID != Other.Icon.IconID || Icon.IconLibrary != Other.Icon.IconLibrary || !Title.Equals(Other.Title) || !Route.ToString().Equals(Other.Route.ToString()) ||
            Moved(Value, Other.Value) || Moved(Max, Other.Max) || Moved(Extra, Other.Extra) || FMath::Abs(Coupons - Other.Coupons) > 0.005f * FMath::Max(1.f, Coupons);
 }
 
@@ -181,7 +380,7 @@ bool FHypermonitorsScan::DiffersFrom(const FHypermonitorsScan &Other) const
 bool FHypermonitorsReading::IsFluid() const
 {
     const EResourceForm Form = Item ? UFGItemDescriptor::GetForm(Item) : EResourceForm::RF_INVALID;
-    return Form == EResourceForm::RF_LIQUID || Form == EResourceForm::RF_GAS;
+    return bFluid || Form == EResourceForm::RF_LIQUID || Form == EResourceForm::RF_GAS;
 }
 
 EHypermonitorsKind AHypermonitorsSensor::KindOf(const AFGBuildable *Building)
@@ -192,6 +391,8 @@ EHypermonitorsKind AHypermonitorsSensor::KindOf(const AFGBuildable *Building)
         return EHypermonitorsKind::Belt;
     if (Building->IsA<AFGBuildablePipeline>() || Building->IsA<AFGBuildablePipelineAttachment>())
         return EHypermonitorsKind::Pipe;
+    if (HypermonitorsMeasuring::FlowFunction(*Building)) // before what it is made from: a Hyper Uploader is a container too
+        return EHypermonitorsKind::Flow;
     if (Building->IsA<AFGBuildablePipeReservoir>())
         return EHypermonitorsKind::Tank;
     if (Building->IsA<AFGBuildableManufacturer>() || Building->IsA<AFGBuildableResourceExtractor>())
@@ -210,6 +411,8 @@ EHypermonitorsKind AHypermonitorsSensor::KindOf(const AFGBuildable *Building)
         return EHypermonitorsKind::DronePort;
     if (HypermonitorsMeasuring::TankFunction(*Building))
         return EHypermonitorsKind::Tank;
+    if (HypermonitorsMeasuring::IsStation(*Building))
+        return HypermonitorsMeasuring::IsFluidStation(*Building) ? EHypermonitorsKind::Tank : EHypermonitorsKind::Storage;
     const auto *Factory = Cast<AFGBuildableFactory>(Building);
     return Factory && Factory->RunsOnPower() ? EHypermonitorsKind::Consumer : EHypermonitorsKind::None;
 }
@@ -501,6 +704,97 @@ void AHypermonitorsSensor::MeasurePort(FHypermonitorsReading &Now, AFGBuildableD
         Now.Place = At->GetInfo()->GetBuildingTag_Implementation().Left(FHypermonitorsSensorSettings::MaxName);
 }
 
+float AHypermonitorsSensor::FlowRate(double Total, bool bFluid, float Seconds)
+{
+    FlowClock += Seconds;
+    if (Flowed.Num() && Total < Flowed.Last().Total)
+        Flowed.Reset(); // it counts from zero again
+    if (Flowed.IsEmpty() || FlowClock - Flowed.Last().At >= 1.f)
+        Flowed.Add({FlowClock, Total});
+    while (Flowed.Num() > 2 && FlowClock - Flowed[0].At > 60.f)
+        Flowed.RemoveAt(0);
+    // Back from now until there is enough for a steady number, as BeltRate does: 10 s, or up to a minute for a trickle.
+    const FFlowPoint *From = nullptr;
+    float Gap = 0.f, Dry = 0.f, LongestGap = 0.f, LaterAt = FlowClock;
+    double Later = Total;
+    bool bMoved = false;
+    for (int32 Index = Flowed.Num() - 1; Index >= 0; --Index)
+    {
+        const FFlowPoint &Point = Flowed[Index];
+        if (Point.Total >= Later)
+            Gap += LaterAt - Point.At;
+        else
+        {
+            if (bMoved)
+                LongestGap = FMath::Max(LongestGap, Gap);
+            else
+                Dry = Gap;
+            bMoved = true;
+            Gap = 0.f;
+        }
+        Later = Point.Total;
+        LaterAt = Point.At;
+        if (!From && FlowClock - Point.At >= 10.f && (bFluid || Total - Point.Total >= 30.))
+            From = &Point;
+    }
+    const float Last = FMath::Max(SmoothedFlow, 0.f);
+    if (FlowClock - Flowed[0].At < 3.f)
+        return Last;
+    if (!bMoved)
+        return SmoothedFlow = 0.f;
+    float Time = From ? FlowClock - From->At : 0.f;
+    if (!From || LongestGap >= 3.f) // a trickle, or bursts: only the whole minute is fair, without the wait for the first
+    {
+        From = &Flowed[0];
+        Time = FlowClock - From->At;
+        if (Time < 55.f)
+            Time -= Gap;
+    }
+    const float PerSecond = float((Total - From->Total) / FMath::Max(1.f, Time));
+    // Overdue, and not just between two bursts: it has stopped.
+    if (Dry >= 3.f && Dry > 2.f * LongestGap && (bFluid || Dry * PerSecond >= 4.f))
+        return SmoothedFlow = 0.f;
+    // One item more or less is not a change.
+    const float Rate = PerSecond * 60.f, Noise = Last * FMath::Max(0.03f, bFluid ? 0.f : float(1.2 / (Total - From->Total)));
+    return SmoothedFlow = FMath::Abs(Rate - Last) < Noise ? FMath::Lerp(Last, Rate, 0.1f) : Rate;
+}
+
+float AHypermonitorsSensor::SteadyRate(float Rate, float Most)
+{
+    if (Most > 0.f && Rate >= Most * .99f)
+        return Most;
+    if (Rate < 10.f)
+        return Rate;
+    const float Step = Rate < 10000.f ? 1.f : FMath::Pow(10.f, FMath::FloorToFloat(FMath::LogX(10.f, Rate)) - 2.f);
+    return FMath::RoundToFloat(Rate / Step) * Step;
+}
+
+void AHypermonitorsSensor::MeasureFlow(FHypermonitorsReading &Now, AFGBuildable &Building, float Seconds)
+{
+    const HypermonitorsMeasuring::FFlowReading Says = HypermonitorsMeasuring::FlowOf(Building);
+    Now.bFluid = Says.bFluid;
+    Now.Max = FMath::Max(Says.Most, 0.f);
+    Now.Value = FMath::IsFinite(Says.Moved) ? FlowRate(Says.Moved, Says.bFluid, Seconds) : 0.f;
+    Now.Value = SteadyRate(Now.Value, Now.Max);
+    // ponytail: it names only the last item, so a mix shows once two samples differ, and for 15 s after.
+    if (Says.Item && Says.Item != FlowItem)
+    {
+        if (FlowItem)
+            FlowChanged = FlowClock;
+        FlowItem = Says.Item;
+    }
+    Now.bMixed = FlowChanged >= 0.f && FlowClock - FlowChanged < 15.f;
+    Now.Item = Now.bMixed ? TSubclassOf<UFGItemDescriptor>() : Says.Item;
+    // In steps, or a buffer that comes and goes would be sent all the time.
+    Now.Extra = Says.MaxContent > 0.f ? FMath::RoundToFloat(FMath::Clamp(Says.Content / Says.MaxContent, 0.f, 1.f) * 20.f) / 20.f : -1.f;
+    Now.Status = Says.bOff ? EHypermonitorsStatus::Paused : Now.Value > 0.f ? EHypermonitorsStatus::Running : HypermonitorsMeasuring::WhyNoFlow(Building, Says);
+    // A new monitor has seen nothing move yet, which is no reason to blame a port: a slow flow takes up to a minute to show.
+    const float Watched = Flowed.Num() ? FlowClock - Flowed[0].At : 0.f;
+    const bool bJudged = Watched >= 55.f || (Watched >= 3.f && Flowed.Last().Total > Flowed[0].Total);
+    if (!bJudged && (Now.Status == EHypermonitorsStatus::Full || Now.Status == EHypermonitorsStatus::NoInput || Now.Status == EHypermonitorsStatus::Idle))
+        Now.Status = EHypermonitorsStatus::None;
+}
+
 TArray<EHypermonitorsMetric> AHypermonitorsSensor::MetricsOf(const FHypermonitorsReading &Reading)
 {
     using enum EHypermonitorsMetric;
@@ -519,10 +813,14 @@ TArray<EHypermonitorsMetric> AHypermonitorsSensor::MetricsOf(const FHypermonitor
         return {Main, Percent, Change};
     case EHypermonitorsKind::Grid:
         return {Main, Produced, Percent};
+    case EHypermonitorsKind::Consumer:
+        return {Main, Power};
     case EHypermonitorsKind::Sink:
         return {Main, Points, Coupons};
     case EHypermonitorsKind::DronePort:
         return {Main, Stock, RoundTrip, Distance};
+    case EHypermonitorsKind::Flow:
+        return Reading.Extra >= 0.f ? TArray<EHypermonitorsMetric>{Main, Stock} : TArray<EHypermonitorsMetric>{Main};
     default:
         return {Main};
     }
@@ -601,6 +899,13 @@ void AHypermonitorsSensor::Choose(FHypermonitorsReading &Now, EHypermonitorsMetr
         }
         break;
     case Stock:
+        if (Now.Kind == EHypermonitorsKind::Flow && Target)
+        {
+            const HypermonitorsMeasuring::FFlowReading Says = HypermonitorsMeasuring::FlowOf(*Target);
+            Value = Says.Content;
+            Max = Says.MaxContent;
+            break;
+        }
         if (const auto *Port = Cast<AFGBuildableDroneStation>(Target); Port && Port->GetOutputInventory())
         {
             Now.Item = nullptr;
@@ -647,6 +952,15 @@ FHypermonitorsReading AHypermonitorsSensor::Measure(float Seconds)
             Now.Extra = FMath::RoundToFloat(NetChangeOf(Holds.Content, Seconds) * 10.f) / 10.f;
             break;
         }
+        if (IsStation(*Building))
+        {
+            if (const UFGInventoryComponent *Held = BoxOf(*Building, Now.Status))
+                Contents(*Held, Now, Now.Value, Now.Max);
+            Now.Value *= .001f; // litres
+            Now.Max *= .001f;
+            Now.Extra = FMath::RoundToFloat(NetChangeOf(Now.Value, Seconds) * 10.f) / 10.f;
+            break;
+        }
         auto *Fluids = Cast<IFGFluidIntegrantInterface>(Building);
         const FFluidBox *Box = Fluids ? Fluids->GetFluidBox() : nullptr;
         if (!Box)
@@ -690,6 +1004,8 @@ FHypermonitorsReading AHypermonitorsSensor::Measure(float Seconds)
         }
         Now.Status = StatusOf(*Factory);
         const float Share = DutyOf(*Factory, Seconds);
+        if (Now.Status == EHypermonitorsStatus::Idle && Share < 0.01f) // not between two cycles
+            Now.Status = HypermonitorsMeasuring::WhyIdle(*Factory);
         const bool bStopped = Now.Status == EHypermonitorsStatus::Paused || Now.Status == EHypermonitorsStatus::NoPower;
         Now.Value = bStopped ? 0.f : Now.Max * (Share > 0.99f ? 1.f : Share < 0.01f ? 0.f : Share);
         Now.Extra = Power ? Power->GetActualConsumption() : 0.f;
@@ -711,7 +1027,7 @@ FHypermonitorsReading AHypermonitorsSensor::Measure(float Seconds)
     }
     case EHypermonitorsKind::Storage:
     {
-        const UFGInventoryComponent *Box = CastChecked<AFGBuildableStorage>(Building)->GetStorageInventory();
+        const UFGInventoryComponent *Box = BoxOf(*Building, Now.Status);
         if (!Box)
             break;
         Contents(*Box, Now, Now.Value, Now.Max);
@@ -740,7 +1056,11 @@ FHypermonitorsReading AHypermonitorsSensor::Measure(float Seconds)
         break;
     case EHypermonitorsKind::Consumer:
         Now.Status = StatusOf(*Factory);
-        Now.Value = Power ? Power->GetActualConsumption() : 0.f;
+        if (Now.Status == EHypermonitorsStatus::Idle && !(IsGamePortal(*Building) && !CastChecked<AFGBuildablePortalBase>(Building)->IsPortalTraversable()))
+            Now.Status = EHypermonitorsStatus::Ready; // it makes nothing, so it only waits to be used
+        if (const auto *Trains = Cast<AFGBuildableTrainPlatform>(Building); Trains && Trains->GetDockingStatus() != ETrainPlatformDockingStatus::ETPDS_None && Now.Status != EHypermonitorsStatus::NoPower && Now.Status != EHypermonitorsStatus::Paused)
+            Now.Status = EHypermonitorsStatus::Docked;
+        Now.Value = Now.Extra = Power ? Power->GetActualConsumption() : 0.f;
         Now.Max = Factory->GetProducingPowerConsumption();
         break;
     case EHypermonitorsKind::Sink:
@@ -749,9 +1069,13 @@ FHypermonitorsReading AHypermonitorsSensor::Measure(float Seconds)
     case EHypermonitorsKind::DronePort:
         MeasurePort(Now, *CastChecked<AFGBuildableDroneStation>(Building), Seconds);
         break;
+    case EHypermonitorsKind::Flow:
+        MeasureFlow(Now, *Building, Seconds);
+        break;
     default:
         break;
     }
+    Label(*Building, Now);
     Choose(Now, Settings.Metric);
     // Whatever another mod's building answers, only finite numbers go out.
     for (float *Number : {&Now.Value, &Now.Max, &Now.Extra, &Now.Coupons, &Now.Base, &Now.BaseMax})
@@ -776,7 +1100,9 @@ void AHypermonitorsSensor::Sample(float Seconds)
     }
     else if (TargetKind != KindOf(Target))
     {
-        if (TargetKind == EHypermonitorsKind::Consumer) // a drone port saved by 0.1.0: its alarms were in MW
+        // Its alarms were in another unit: a drone port saved by 0.1.0 (MW), or a building whose mod now counts what it moves, or no longer does.
+        if (TargetKind == EHypermonitorsKind::Consumer || TargetKind == EHypermonitorsKind::Flow ||
+            (TargetKind != EHypermonitorsKind::None && KindOf(Target) == EHypermonitorsKind::Flow))
             Settings.AlarmBelow = Settings.AlarmAbove = -1.f;
         RememberTarget(); // not at BeginPlay: on a load its target may not have begun yet. A save can have an older kind for it.
         FlushNetDormancy();
@@ -786,7 +1112,8 @@ void AHypermonitorsSensor::Sample(float Seconds)
 
     EHypermonitorsAlarm Alarm = EHypermonitorsAlarm::None;
     if (Now.Kind != EHypermonitorsKind::None && Age >= SettleSeconds &&
-        !(Now.Kind == EHypermonitorsKind::DronePort && Now.Metric == EHypermonitorsMetric::Main && Visits.Num() < 2 && PortClock < 600.f)) // not known yet
+        !(Now.Kind == EHypermonitorsKind::DronePort && Now.Metric == EHypermonitorsMetric::Main && Visits.Num() < 2 && PortClock < 600.f) &&
+        !(Now.Kind == EHypermonitorsKind::Flow && Now.Metric == EHypermonitorsMetric::Main && Age < 60.f)) // not known yet; bursts take a minute to average out
         Alarm = Settings.AlarmBelow >= 0.f && Now.Value < Settings.AlarmBelow   ? EHypermonitorsAlarm::Low
                 : Settings.AlarmAbove >= 0.f && Now.Value > Settings.AlarmAbove ? EHypermonitorsAlarm::High
                                                                                 : EHypermonitorsAlarm::None;

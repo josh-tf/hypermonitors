@@ -37,8 +37,10 @@ class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonito
     static TArray<EHypermonitorsMetric> MetricsOf(const FHypermonitorsReading &Reading);
     /** The reading once for each number it doesn't show. */
     TArray<FHypermonitorsReading> Others() const;
+    /** A measured rate without its noise: at its limit within 1%, never over it, and to three digits from 10,000 on. */
+    static float SteadyRate(float Rate, float Most);
     /** What moves on a belt takes a few seconds to count. */
-    bool IsCounting() const { return Age < 4.f && (Reading.Kind == EHypermonitorsKind::Belt || Reading.Kind == EHypermonitorsKind::Sink); }
+    bool IsCounting() const { return Age < 4.f && (Reading.Kind == EHypermonitorsKind::Belt || Reading.Kind == EHypermonitorsKind::Sink || Reading.Kind == EHypermonitorsKind::Flow); }
 
     /** Its settings with copied ones pasted on: its own name, and no alarm that was in another unit. */
     FHypermonitorsSensorSettings Pasting(const UHypermonitorsSensorClipboard &Copy) const;
@@ -90,6 +92,10 @@ class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonito
     void MeasureSink(FHypermonitorsReading &Now, class AFGBuildableFactory &Sink);
     /** Counts what the drones that dock bring and take: the game's own numbers are of the port they are paired with now. */
     void MeasurePort(FHypermonitorsReading &Now, class AFGBuildableDroneStation &Port, float Seconds);
+    /** What another mod's building says it moved. */
+    void MeasureFlow(FHypermonitorsReading &Now, AFGBuildable &Building, float Seconds);
+    /** A minute, from a running total. */
+    float FlowRate(double Total, bool bFluid, float Seconds);
     /** Puts the number the player chose in Value and Max. */
     void Choose(FHypermonitorsReading &Now, EHypermonitorsMetric Metric) const;
     /** The share of the last minute or so that a machine spent producing. */
@@ -135,6 +141,16 @@ class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonito
     TSet<TSubclassOf<UFGItemDescriptor>> Carried; // on the last visit
     int32 Moved = 0;
     float PortClock = 0.f;
+    /** At a Flow building: its running total, each second of the last minute. */
+    struct FFlowPoint
+    {
+        float At = 0.f;
+        double Total = 0.;
+    };
+    TArray<FFlowPoint> Flowed;
+    UPROPERTY(Transient)
+    TSubclassOf<UFGItemDescriptor> FlowItem;
+    float FlowClock = 0.f, FlowChanged = -1.f;
     float RetryWait = 2.f, ContentTimer = 0.f, Produced = 0.f, Measured = 0.f;
     /** Seconds since it was attached or loaded, and samples in a row that disagree with the alarm shown. */
     float Age = 0.f;
@@ -231,7 +247,7 @@ class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
     int32 RowsPerColumn = 9, Columns = 1;
     /** The Board layout's places across and down. */
     FIntPoint Grid = FIntPoint(4, 3);
-    /** Rows in one network message: with the longest names and a graph each, well under the engine's 64 KB. More go in Parts. */
+    /** Rows in one network message: with the longest names and a graph each some 50 KB, under the engine's 64 KB. More go in Parts. */
     static constexpr int32 RowsPerPart = 50;
     /** Most sensors picked by hand: their ids go in one array, and the engine sends at most 2,048 of anything. A network's can be more. */
     static constexpr int32 MaxPicked = 2000;

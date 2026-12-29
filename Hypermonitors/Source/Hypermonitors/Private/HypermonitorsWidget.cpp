@@ -60,7 +60,7 @@ TSharedRef<SWidget> WindowLive(TFunction<FText()> Name, TFunction<FHypermonitors
                 [SNew(SHorizontalBox) +
                  SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Font(Font(30, true)).Text_Lambda([Read] {
                      const FHypermonitorsReading Reading = Read();
-                     return Reading.Kind == EHypermonitorsKind::None ? HypermonitorsText::Status(Reading) : HypermonitorsText::Amount(Reading, Reading.Value);
+                     return Reading.Kind == EHypermonitorsKind::None || Reading.IsState() ? HypermonitorsText::Status(Reading) : HypermonitorsText::Amount(Reading, Reading.Value);
                  }).ColorAndOpacity_Lambda([Read] { return FSlateColor(Read().Alarm == EHypermonitorsAlarm::None ? Orange : Red); })] +
                  SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0, 0, 0)[Line(TAttribute<FText>::CreateLambda([Read] { return AlarmText(Read()); }), 15, Red, true)] +
                  SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center)[Line(TAttribute<FText>::CreateLambda([Read] {
