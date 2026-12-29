@@ -24,6 +24,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[1]
+TOP = next(p for p in ROOT.parents if (p / "tools/blender-parts").exists())  # the satisfactory folder, from a worktree too
 OUT = ROOT / "assets/handheld"
 PASSES = ("BC", "Refl", "AOMasks", "N")
 WIDTH, HEIGHT, MIDDLE = 15, 10, 8.6  # the display, as AHypermonitorsHandheld has it; its face is at y 2.12
@@ -475,7 +476,7 @@ def textured(glow=(.06, .85, .12)):
     return m, light
 
 
-def dressed(work, screen_picture="screen", glow=(.06, .85, .12)):
+def dressed(work, screen_picture="decal_screen.png", glow=(.06, .85, .12)):
     """The model in its textures, in the open scene, with a picture on its display."""
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -2.125, MIDDLE), rotation=(math.pi / 2, 0, 0))
     screen = bpy.context.object
@@ -483,7 +484,7 @@ def dressed(work, screen_picture="screen", glow=(.06, .85, .12)):
     shown = bpy.data.materials.new("screen")
     shown.use_nodes = True
     picture, shader = shown.node_tree.nodes.new("ShaderNodeTexImage"), shown.node_tree.nodes["Principled BSDF"]
-    picture.image = bpy.data.images.load(str(OUT / ("decal_%s.png" % screen_picture)))
+    picture.image = bpy.data.images.load(str(OUT / screen_picture))
     shown.node_tree.links.new(picture.outputs[0], shader.inputs["Emission Color"])
     shader.inputs["Base Color"].default_value, shader.inputs["Emission Strength"].default_value = (0, 0, 0, 1), .9
     screen.data.materials.append(shown)
@@ -529,20 +530,29 @@ def look(work):
 def media(work):
     """The pictures scripts/make-banner.mjs uses, on nothing: as usual, scanning, and in alarm."""
     for name, shown, glow, way in (("handheld", "screen_calm", (.06, .85, .12), (.42, -1, .28)), ("handheld-scan", "screen_scan", (.06, .85, .12), (.42, -1, .28)), ("handheld-alarm", "screen", (.9, .05, .03), (-.42, -1, .28))):
-        icon(work, shown, glow, way, {1024: ROOT / ("docs/media/render-%s.png" % name)}, ("Standard", -.45, .55))  # as make-models.py's pictures look
+        page_picture(work, "decal_%s.png" % shown, glow, way, ROOT / ("docs/media/render-%s.png" % name))
 
 
-def icon(work, shown="screen", glow=(.06, .85, .12), way=(.42, -1, .28), files={size: ROOT / ("assets/icons/T_HypermonitorsHandheld_%d.png" % size) for size in (512, 256)}, tone=("AgX", .1, 1)):
-    """The inventory's, 512 and 256 px on nothing."""
+def icon(work):
+    """The inventory's, 512 and 256 px, with every mod's icon camera and light (tools/blender-parts/icons.py)."""
+    sys.path.insert(0, str(TOP / "tools/blender-parts"))
+    from icons import shoot
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    obj, _ = dressed(work, "../boards/Handheld.png")
+    shoot([obj], {size: ROOT / ("assets/icons/T_HypermonitorsHandheld_%d.png" % size) for size in (512, 256)}, 30, 14)
+
+
+def page_picture(work, shown, glow, way, file):
+    """1024 px on nothing, as make-models.py's pictures look."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     dressed(work, shown, glow)
     scene = bpy.context.scene
     scene.render.engine, scene.eevee.taa_render_samples, scene.render.film_transparent = "BLENDER_EEVEE_NEXT", 32, True
-    scene.view_settings.view_transform, scene.view_settings.exposure, sky = tone
+    scene.view_settings.view_transform, scene.view_settings.exposure = "Standard", -.45
     scene.world = bpy.data.worlds.new("w")
     scene.world.use_nodes = True
     scene.world.node_tree.nodes["Background"].inputs[0].default_value = (.8, .82, .86, 1)
-    scene.world.node_tree.nodes["Background"].inputs[1].default_value = sky
+    scene.world.node_tree.nodes["Background"].inputs[1].default_value = .55
     for at, energy in (((1, -1, 1.6), 4), ((-1, -.4, .8), 2)) + ((((-1, 1, 1.4), 4),) if way[1] > 0 else ()):
         sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
         sun.data.energy, sun.rotation_euler = energy, Vector(at).to_track_quat("Z", "Y").to_euler()
@@ -552,10 +562,9 @@ def icon(work, shown="screen", glow=(.06, .85, .12), way=(.42, -1, .28), files={
     focus, way = Vector((0, 0, 5.2)), Vector(way).normalized()
     scene.camera.data.type, scene.camera.data.ortho_scale = "ORTHO", 34.5
     scene.camera.location, scene.camera.rotation_euler = focus + way * 90, way.to_track_quat("Z", "Y").to_euler()
-    for size, file in files.items():
-        scene.render.resolution_x = scene.render.resolution_y = size
-        scene.render.filepath = str(file)
-        bpy.ops.render.render(write_still=True)
+    scene.render.resolution_x = scene.render.resolution_y = 1024
+    scene.render.filepath = str(file)
+    bpy.ops.render.render(write_still=True)
 
 
 if __name__ == "__main__":
