@@ -641,6 +641,7 @@ for name, (_, boxes) in MODELS.items():
     start()
     ours = build(name)
     ours.sort(key=lambda o: o.data.materials[0].name.startswith("glow"))  # the factory slot first
+    settle(ours)
     low, high = export(ROOT / "assets" / ("SM_Hypermonitors%s.obj" % name), ours)
     # Back in Unreal's axes.
     made[name] = {"bounds": [[round(v, 2) for v in (low.x, -high.y, low.z)], [round(v, 2) for v in (high.x, -low.y, high.z)]], "boxes": boxes}
