@@ -38,6 +38,12 @@ inline TSharedRef<STextBlock> Line(const TAttribute<FText> &Value, float Size, c
 {
     return SNew(STextBlock).Text(Value).Font(Font(Size, bBold)).ColorAndOpacity(Color).OverflowPolicy(ETextOverflowPolicy::Ellipsis);
 }
+/** One line, drawn smaller where it doesn't fit, so never cut. The names of machines are longest in German, French and Russian. */
+inline TSharedRef<SWidget> Fitted(const FText &Value, float Size, const FLinearColor &Color = TextPrimary, bool bBold = false)
+{
+    return SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left).VAlign(VAlign_Center)
+        [SNew(STextBlock).Text(Value).Font(Font(Size, bBold)).ColorAndOpacity(Color)];
+}
 /** Wraps. Not on a display: wrapping needs a second frame, and those draw once. */
 inline TSharedRef<STextBlock> Text(const TAttribute<FText> &Value, float Size = 15, const FLinearColor &Color = TextPrimary, bool bBold = false)
 {

@@ -29,7 +29,9 @@ Monitors and sensors are one thing in code: both read, both can be named, both c
 | Power pole, switch | MW used by the grid | MW capacity | MW produced |
 | AWESOME Sink | items/min on the belt that feeds it (the game keeps no count per sink) | belt speed | coupons and points a minute, status |
 | Drone port | items/min drones bring and take | none | drone status, where to and how far, round trip |
-| Any other factory building | MW used | its maximum | status |
+| Another mod's building with `GetFlowReading` | items/min or m³/min through it | its own limit, if it has one | its name and route, buffer fill |
+| Truck station, freight platform | content | capacity | its name, loading or unloading, net change a minute, time to full or empty |
+| Any other factory building | its name, and what it is doing | none | its hub or linked portal, MW used |
 
 A player can pick another number (`EHypermonitorsMetric`; `MetricsOf` says which a kind has). The server puts it in `Value` and `Max`,
 so alarms, history, rows and totals need nothing of their own; the main one stays in `Base`. Changing it clears the history and the
@@ -39,7 +41,15 @@ Drone ports: the sensor counts itself, from the cargo of the docked drone betwee
 numbers are of the port a drone is paired with now, which Hyperdrones changes every trip; they only fill in until two visits are seen.
 Sensors attach to ports, not to drones, as a drone is no building.
 
-A display is a reading, a graph or one big number (`EHypermonitorsFace`), on screens' tiles too. Screens send the graph of every
+A building that makes and holds nothing (`Consumer`: teleporters, hubs, train stations, jump pads, radar towers) draws much the same power all the
+time, so its MW are only a choice. `IsState` is its usual look: the name big, with its network's icon, and "Ready", "No power" and so on under
+it. `Value` stays its MW, so alarms, order and totals work as they do for others. Its graph is of the MW, and only while they change.
+
+Every display and row starts with what it is on (`Title`): the player's name for it or for the building, else the building, without the "Hyper" of
+the series. Under it (`Subject`): the building if a name hides it, the item, the route. Both are drawn smaller where they don't fit (`Fitted`),
+never cut. What stands still says why, from its ports, recipe and ingredients (`WhyNoFlow`, `WhyIdle`), and a big number says its share of the limit.
+
+A display is a reading, a graph or one big number (`EHypermonitorsFace`), on screens' tiles too. Graphs and big numbers say when there is no power or fuel. Screens send the graph of every
 sensor set to show one; a Board, of every tile that looks like one. A face's texture is at most 3,950 pixels wide.
 
 Units are the game's: items/min, m³/min, MW, MWh. From a million up, numbers are shortened (17.25M), so a row keeps room for its name.
@@ -100,6 +110,20 @@ copy changed defaults to actors of a C++ class. Made at the Equipment Workshop, 
 - Nothing per frame. The subsystem samples every sensor each 0.5 s and rebuilds each screen's rows each 1 s; a value is
   replicated only when it has changed noticeably, row by row (`Settle`). Displays exist only near the local player, and redraw only on change.
 - Another mod's fluid tank is read if it has a `GetTankReading` function (`TankFunction`), as Hyperstorage's do. Neither mod needs the other.
+- **Other mods** can offer two more functions, found by name and shape, so again neither mod needs the other:
+  - `void GetFlowReading(double &Moved, float &Most, float &Content, float &MaxContent, bool &bFluid, bool &bOff, TSubclassOf<UFGItemDescriptor> &Item) const`,
+    for a building that moves things itself. `Moved` is a running total (items or m³) that may start from zero again; the sensor works out
+    the rate (`FlowRate`). `Most` 0 is no limit, `MaxContent` 0 is no buffer. It wins over what the building is made from, so a Hyper
+    Uploader is a rate, not a container. A Blueprint of one of the game's classes can't have it: there its mod has a static
+    `GetFlowReadingOf(const AFGBuildable *Building, ...the same)` in a class `U<Mod>Readings`, as Hyperdepot does. All the game asks is on
+    the game thread.
+  - `void GetMonitorLabel(FText &Name, FText &Route) const`, on any building: what its player called it and the route or network it is on.
+    An unnamed sensor takes the name, and the route leads the detail line. This is the one text that comes from the server: names are the
+    player's own, and Teleport Logistics' few words in a route replicate with their translation key.
+  - `void GetMonitorIcon(FPersistentGlobalIconId &Icon) const`: the icon of the network it is on, one of the game's sign icons. It is drawn
+    in front of the name on monitors, screens and the handheld. Unset is none.
+  - Totals leave out these rates, as a teleporter's are seen at both ends.
+  - Lifts are still not read: put a monitor on the belt at either end.
 - Belts are counted by the game's own monitor (`AFGBuildableConveyorMonitor`, our parent class), so an unmonitored belt
   costs nothing and fast Hyperbelts count right.
 - A sensor whose belt or pipe is replaced (upgrade, splitter) finds the new one at its place. If nothing is there it stays,

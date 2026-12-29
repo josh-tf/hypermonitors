@@ -201,6 +201,11 @@ msgid "Round trip"
 msgstr "Rundflug"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricStatus"
+msgid "Status"
+msgstr "Status"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,MetricStock"
 msgid "Delivered stock"
 msgstr "Gelieferter Bestand"
@@ -261,6 +266,11 @@ msgid "Flying"
 msgstr "Im Flug"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusFull"
+msgid "Output blocked"
+msgstr "Ausgang blockiert"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusIdle"
 msgid "Idle"
 msgstr "Untätig"
@@ -276,6 +286,11 @@ msgid "No fuel"
 msgstr "Kein Treibstoff"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoInput"
+msgid "Nothing coming in"
+msgstr "Nichts kommt an"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusNoPower"
 msgid "No power"
 msgstr "Kein Strom"
@@ -286,9 +301,24 @@ msgid "Nothing attached"
 msgstr "Nichts angeschlossen"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNotConnected"
+msgid "Not connected"
+msgstr "Nicht verbunden"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNothingChosen"
+msgid "Nothing chosen"
+msgstr "Nichts gewählt"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusPaused"
 msgid "Paused"
 msgstr "Pausiert"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusReady"
+msgid "Ready"
+msgstr "Bereit"
 
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusRunning"
@@ -860,7 +890,7 @@ msgctxt "Hypermonitors,UiSensorHint"
 msgid "Screens list the sensors of their network. In alarm, the sensor and its rows turn red. Leave an alarm blank to turn it off."
 msgstr "Bildschirme listen die Sensoren ihres Netzwerks auf. Bei Alarm werden der Sensor und seine Zeilen rot. Lass einen Alarm leer, um ihn auszuschalten."
 
-#: HypermonitorsWidget.cpp
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,UiShareOf"
 msgid "{0} of {1}"
 msgstr "{0} von {1}"

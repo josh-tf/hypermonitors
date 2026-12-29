@@ -268,6 +268,8 @@ void AHypermonitorsSensor::FindTarget()
         Classes = {AFGBuildablePipeline::StaticClass(), AFGBuildablePipelineAttachment::StaticClass()};
     else if (TargetKind == EHypermonitorsKind::Grid)
         Classes = {AFGBuildablePowerPole::StaticClass(), AFGBuildableCircuitSwitch::StaticClass()};
+    else if (TargetKind == EHypermonitorsKind::Flow) // can be a splitter's child, which is no factory
+        Classes = {AFGBuildable::StaticClass()};
     else
         Classes = {AFGBuildableFactory::StaticClass()};
 
@@ -313,6 +315,10 @@ void AHypermonitorsSensor::FindTarget()
     Visitor = nullptr;
     Moved = 0;
     PortClock = 0.f;
+    Flowed.Reset();
+    SmoothedFlow = -1.f;
+    FlowItem = nullptr;
+    FlowChanged = -1.f;
     if (auto *Belt = Cast<AFGBuildableConveyorBelt>(Found))
     {
         SetSnappedSplineBuildable(Belt);

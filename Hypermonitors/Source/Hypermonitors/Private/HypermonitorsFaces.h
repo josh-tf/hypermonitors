@@ -28,6 +28,11 @@ struct FHypermonitorsFaces
     bool bIconsLoading = false; // an icon was drawn before its sharp version was in memory
 
   private:
+    TSharedRef<SWidget> Picture(UTexture2D *Texture, float Size);
+    /** Null without one, or while the game still loads its list. */
+    UTexture2D *NetworkIcon(const FHypermonitorsReading &Of);
+    /** Its name, behind the icon of the network it is on, if that has one. */
+    TSharedRef<SWidget> Named(const FHypermonitorsRow &Row, int32 FontSize, bool bBold = false);
     TSharedRef<SWidget> Icon(const FHypermonitorsReading &Of, float Size, double Scale = 1.);
     TSharedRef<SWidget> Listed(const FHypermonitorsTile &Tile, const TArray<FHypermonitorsRow> &Rows, const FVector2D &Size, bool bAlarmsFirst, int32 Page, int32 &Pages);
     TArray<TStrongObjectPtr<UTexture2D>> Icons;

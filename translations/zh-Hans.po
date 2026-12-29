@@ -201,6 +201,11 @@ msgid "Round trip"
 msgstr "往返时间"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,MetricStatus"
+msgid "Status"
+msgstr "状态"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,MetricStock"
 msgid "Delivered stock"
 msgstr "已送达库存"
@@ -261,6 +266,11 @@ msgid "Flying"
 msgstr "飞行中"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusFull"
+msgid "Output blocked"
+msgstr "输出堵塞"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusIdle"
 msgid "Idle"
 msgstr "空闲"
@@ -276,6 +286,11 @@ msgid "No fuel"
 msgstr "缺少燃料"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNoInput"
+msgid "Nothing coming in"
+msgstr "无输入"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusNoPower"
 msgid "No power"
 msgstr "缺少供电"
@@ -286,9 +301,24 @@ msgid "Nothing attached"
 msgstr "无监控对象"
 
 #: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNotConnected"
+msgid "Not connected"
+msgstr "未连接"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusNothingChosen"
+msgid "Nothing chosen"
+msgstr "未选择"
+
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusPaused"
 msgid "Paused"
 msgstr "已暂停"
+
+#: HypermonitorsText.cpp
+msgctxt "Hypermonitors,StatusReady"
+msgid "Ready"
+msgstr "就绪"
 
 #: HypermonitorsText.cpp
 msgctxt "Hypermonitors,StatusRunning"
@@ -860,7 +890,7 @@ msgctxt "Hypermonitors,UiSensorHint"
 msgid "Screens list the sensors of their network. In alarm, the sensor and its rows turn red. Leave an alarm blank to turn it off."
 msgstr "监控屏会列出其网络中的传感器。触发警报时，传感器及其所在行会变红。将警报留空即可关闭。"
 
-#: HypermonitorsWidget.cpp
+#: HypermonitorsText.cpp
 msgctxt "Hypermonitors,UiShareOf"
 msgid "{0} of {1}"
 msgstr "{1}的{0}"

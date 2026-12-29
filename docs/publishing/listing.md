@@ -48,7 +48,11 @@ The bar on a display is the reading against its maximum.
 | Power storage | MWh stored, and the time to full or empty | how much it holds |
 | Power pole, switch | MW the grid uses | MW the grid can make |
 | Drone port | items a minute that drones bring and take, what its drone is doing, where it is flying and how far it has left | none |
-| Any other factory building | MW it uses | the most it can use |
+| Item and Fluid Teleporters ([Teleport Logistics](https://github.com/josh-tf/teleport-logistics)) | items or m³ a minute through it, its name, its channel and route, how full its buffer is | none |
+| Hyper Item and Fluid Spawners and Sinks (Hyperspawner) | items or m³ a minute | the rate you set |
+| Hyper Depot Port, Hyper Uploader (Hyperdepot) | items a minute that pass through | none |
+| Truck station, freight platform | what is in it, its name, loading or unloading, and the time to full or empty | how much it holds |
+| Any other factory building, such as a Personnel Teleporter, Teleporter Hub, train station or jump pad | its name, and whether it is ready, running or has no power | none |
 
 ## Monitors and sensors
 
@@ -77,6 +81,9 @@ The light on each one shows its state from a distance:
 | Power pole, switch | power produced, load |
 | AWESOME Sink, Hyper Sink | points or coupons a minute |
 | Drone port | delivered stock, round trip time, distance its drone has left |
+| Truck station, freight platform | how full it is, gain or loss a minute |
+| Item or Fluid Teleporter, Hyper Uploader | what it holds |
+| Any other factory building | power used |
 
 **How it looks.** Each display can be the usual reading, a graph of the last 10 minutes, or one big number.
 

@@ -268,7 +268,7 @@ TSharedRef<SWidget> UHypermonitorsDisplay::ScreenFace()
     const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
     double NameWidth = 0.;
     for (const FHypermonitorsRow &Row : Rows)
-        NameWidth = FMath::Max(NameWidth, double(Measure->Measure(HypermonitorsText::Name(Row.Name, Row.Reading), Font(25)).X));
+        NameWidth = FMath::Max3(NameWidth, double(Measure->Measure(HypermonitorsText::Title(Row.Name, Row.Reading), Font(21)).X), double(Measure->Measure(HypermonitorsText::Subject(Row.Name, Row.Reading), Font(14)).X));
     const double Height = Size.Y - (bTitle ? NaturalHeight(Top) + 5. : 0.) - 16.;
     int32 Shows = 0; // a page
     const FPage Fit = FitPage(Settings.Layout, Rows.Num(), FVector2D(Size.X - 24., Height - NaturalHeight(Bottom)), FVector2D(FMath::Clamp(560. + NameWidth, 620., 900.), Height / RowsPerColumn), Settings.PerPage, Shows);
@@ -303,7 +303,7 @@ TSharedRef<SWidget> UHypermonitorsDisplay::ScanFace()
     for (const FHypermonitorsReading &Each : Scan.More)
         Lines->AddSlot().AutoHeight()[SNew(SBox).HeightOverride(float(LineHeight)).Padding(FMargin(26, 0))
             [SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(HypermonitorsText::Metric(Each), 30, TextMuted)] +
-             SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Line(HypermonitorsText::Amount(Each, Each.Value), 32, FLinearColor::White, true)]]];
+             SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Line(Each.IsState() ? HypermonitorsText::Status(Each) : HypermonitorsText::Amount(Each, Each.Value), 32, FLinearColor::White, true)]]];
     return Lines;
 }
 

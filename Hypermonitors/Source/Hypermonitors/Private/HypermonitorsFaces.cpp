@@ -2,6 +2,8 @@
 #include "HypermonitorsFaces.h"
 #include "Brushes/SlateImageBrush.h"
 #include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "FGIconDatabaseSubsystem.h"
 #include "HypermonitorsGraph.h"
 #include "HypermonitorsStyle.h"
 #include "Resources/FGItemDescriptor.h"
@@ -17,6 +19,11 @@ TSharedRef<SWidget> FHypermonitorsFaces::Icon(const FHypermonitorsReading &Of, f
         Texture = Size * Scale > 64. ? UFGItemDescriptor::GetBigIcon(Of.Item) : UFGItemDescriptor::GetSmallIcon(Of.Item);
         Texture = Texture ? Texture : UFGItemDescriptor::GetSmallIcon(Of.Item);
     }
+    return Picture(Texture, Size);
+}
+
+TSharedRef<SWidget> FHypermonitorsFaces::Picture(UTexture2D *Texture, float Size)
+{
     const auto Holder = SNew(SBox).WidthOverride(Size).HeightOverride(Size);
     if (Texture)
     {
@@ -33,33 +40,85 @@ TSharedRef<SWidget> FHypermonitorsFaces::Icon(const FHypermonitorsReading &Of, f
     return Holder;
 }
 
+UTexture2D *FHypermonitorsFaces::NetworkIcon(const FHypermonitorsReading &Of)
+{
+    if (Of.Icon.IconID == INDEX_NONE)
+        return nullptr;
+    // Faces are only drawn on a client or host, which has one world.
+    const auto *Database = AFGIconDatabaseSubsystem::Get(static_cast<const UWorld *>(GWorld));
+    const int32 Local = Database && Database->IsInitialized() ? Database->ResolvePersistentGlobalIconId(Of.Icon) : INDEX_NONE;
+    auto *Texture = Local == INDEX_NONE ? nullptr : Cast<UTexture2D>(Database->GetIconTextureFromIconID(Local));
+    bIconsLoading |= !Texture; // the game's icon list may still be on its way
+    return Texture;
+}
+
+TSharedRef<SWidget> FHypermonitorsFaces::Named(const FHypermonitorsRow &Row, int32 FontSize, bool bBold)
+{
+    using namespace HypermonitorsUi;
+    const TSharedRef<SWidget> Name = Fitted(HypermonitorsText::Title(Row.Name, Row.Reading), FontSize, TextPrimary, bBold);
+    UTexture2D *Texture = NetworkIcon(Row.Reading);
+    if (!Texture)
+        return Name;
+    return SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)[Picture(Texture, FontSize * 1.3f)] +
+           SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Name];
+}
+
 TSharedRef<SWidget> FHypermonitorsFaces::Sensor(const FHypermonitorsRow &Row, double Scale, float Below, float Above)
 {
     using namespace HypermonitorsUi;
     const FHypermonitorsReading &InReading = Row.Reading;
     // A graph needs its history: a screen sends only so many.
-    const bool bGraph = Row.Face == EHypermonitorsFace::Graph && Row.History.Num() >= 2, bSign = Row.Face == EHypermonitorsFace::Sign;
+    // And a building that makes nothing often draws the same all the time: that line says nothing.
+    const bool bFlat = InReading.Kind == EHypermonitorsKind::Consumer && Row.History.Num() && FMath::Max(Row.History) - FMath::Min(Row.History) < .1f;
+    const bool bGraph = Row.Face == EHypermonitorsFace::Graph && Row.History.Num() >= 2 && !bFlat, bSign = Row.Face == EHypermonitorsFace::Sign;
     const bool bAlarm = InReading.Alarm != EHypermonitorsAlarm::None;
     const float Share = InReading.Share();
     const auto Lines = SNew(SVerticalBox);
     const auto Top = SNew(SHorizontalBox);
-    Top->AddSlot().FillWidth(1).VAlign(VAlign_Center)[Line(HypermonitorsText::Name(Row.Name, InReading), 27, TextPrimary, true)];
+    const bool bState = InReading.IsState() && !bGraph;
+    const FText Subject = HypermonitorsText::Subject(Row.Name, InReading);
+    if (bState) // its name is the big part, so here what it is and where it belongs
+        Top->AddSlot().FillWidth(1).VAlign(VAlign_Center)[Fitted(Subject, 27, TextMuted)];
+    else
+        Top->AddSlot().FillWidth(1).VAlign(VAlign_Center)[Named(Row, 27, true)];
     if (bAlarm)
         Top->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(12, 0, 0, 0)[Surface(Line(AlarmText(InReading), 24, FLinearColor::White, true), FSlateColor(Red), FMargin(12, 0))];
     Lines->AddSlot().AutoHeight()[Top];
+    if (!bState && !Subject.IsEmpty())
+        Lines->AddSlot().AutoHeight()[Fitted(Subject, 22, TextMuted)];
+    const FLinearColor JobColor = InReading.IsOut() ? Red : InReading.IsStopped() ? Amber : TextMuted;
     if (InReading.Kind == EHypermonitorsKind::None)
     {
         Lines->AddSlot().FillHeight(1).HAlign(HAlign_Center).VAlign(VAlign_Center)[Line(HypermonitorsText::Status(InReading), 44, TextMuted, true)];
         return Surface(Surface(Lines, FSlateColor(Face), FMargin(18, 10)), FSlateColor(Track), FMargin(6));
+    }
+    if (bState)
+    {
+        static const FSlateRoundedBoxBrush Dot(FLinearColor::White, 13.f);
+        const auto Middle = SNew(SHorizontalBox);
+        if (UTexture2D *Texture = NetworkIcon(InReading))
+            Middle->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 18, 0)[Picture(Texture, 96)];
+        Middle->AddSlot().FillWidth(1)[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left).VAlign(VAlign_Center)
+            [SNew(STextBlock).Text(HypermonitorsText::Title(Row.Name, InReading)).Font(Font(bSign ? 110 : 84, true)).ColorAndOpacity(FLinearColor::White)]];
+        Lines->AddSlot().FillHeight(1)[Middle];
+        const auto Bottom = SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 12, 0)
+            [SNew(SImage).Image(&Dot).ColorAndOpacity(StatusColor(InReading)).DesiredSizeOverride(FVector2D(26, 26))] +
+            SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(HypermonitorsText::Status(InReading), bSign ? 44 : 36, TextPrimary, true)];
+        if (!bSign)
+            Bottom->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(14, 0, 0, 0)[Line(HypermonitorsText::Amount(InReading, InReading.Value), 23, TextMuted)];
+        Lines->AddSlot().AutoHeight()[Bottom];
+        return Surface(Surface(Lines, FSlateColor(bAlarm ? FaceAlarm : Face), FMargin(18, 8)), FSlateColor(bAlarm ? Red : Track), FMargin(bAlarm ? 10 : 6));
     }
     FText Number, Unit;
     Headline(InReading, Number, Unit);
     if (bGraph)
     {
         // What it is and how much on one line, the rest for the line itself.
+        const bool bStill = InReading.IsState() || InReading.IsOut() || InReading.IsStopped();
+        const FText What = bStill ? HypermonitorsText::Status(InReading) : HypermonitorsText::Metric(InReading);
         Lines->AddSlot().AutoHeight()[SNew(SHorizontalBox) +
-                                      SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(HypermonitorsText::Metric(InReading), 22, TextMuted)] +
-                                      SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14, 0, 0, 0)[Line(HypermonitorsText::Amount(InReading, InReading.Value), 36, FLinearColor::White, true)]];
+                                      SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Fitted(What, 22, JobColor)] +
+                                      SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14, 0, 0, 0)[Line(HypermonitorsText::Amount(InReading, InReading.Value), 27, FLinearColor::White, true)]];
         const FHypermonitorsReading Plain = Unitless(InReading); // the unit is above, and would not fit twice
         const auto Graph = SNew(SHypermonitorsGraph).Thick(5.f);
         Graph->Show(Row.History, Below, Above);
@@ -71,7 +130,7 @@ TSharedRef<SWidget> FHypermonitorsFaces::Sensor(const FHypermonitorsRow &Row, do
     }
     const auto Middle = SNew(SHorizontalBox);
     if (InReading.Item)
-        Middle->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 18, 0)[Icon(InReading, 96, Scale)];
+        Middle->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 18, 0)[Icon(InReading, 80, Scale)];
     Middle->AddSlot().FillWidth(1)[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left).VAlign(VAlign_Center)
         [SNew(SHorizontalBox) +
          SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)[SNew(STextBlock).Text(Number).Font(Font(bSign ? 150 : 84, true)).ColorAndOpacity(FLinearColor::White)] +
@@ -80,8 +139,7 @@ TSharedRef<SWidget> FHypermonitorsFaces::Sensor(const FHypermonitorsRow &Row, do
     if (Share >= 0.f && !bSign)
         Lines->AddSlot().AutoHeight()[SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Bar(Share, BarColor(InReading), 22)] +
                                       SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14, 0, 0, 0)[Line(FText::AsPercent(Share), 27, TextPrimary, true)]];
-    if (!bSign || InReading.Metric != EHypermonitorsMetric::Main) // a sign says only what its number is, where that isn't the usual
-        Lines->AddSlot().AutoHeight()[Line(bSign ? HypermonitorsText::Metric(InReading) : HypermonitorsText::Detail(InReading), 23, TextMuted)];
+    Lines->AddSlot().AutoHeight()[bSign ? Fitted(HypermonitorsText::Summary(InReading), 25, JobColor) : Line(HypermonitorsText::Detail(InReading, false), 23, JobColor)];
     return Surface(Surface(Lines, FSlateColor(bAlarm ? FaceAlarm : Face), FMargin(18, 8)), FSlateColor(bAlarm ? Red : Track), FMargin(bAlarm ? 10 : 6));
 }
 
@@ -95,15 +153,20 @@ TSharedRef<SWidget> FHypermonitorsFaces::RowLine(const FHypermonitorsRow &Row, b
     const float Share = Of.Share();
     // Over the bar: what matters most about the reading.
     const FText Note = bAlarm                                                                                        ? AlarmText(Of)
-                       : Of.Status == EHypermonitorsStatus::None || Of.Status == EHypermonitorsStatus::Running ? (Share >= 0.f ? FText::AsPercent(Share) : FText::GetEmpty())
+                       : Of.IsState()                                                                          ? HypermonitorsText::Amount(Of, Of.Value)
+                       : !Of.IsStopped() && (Of.Status == EHypermonitorsStatus::None || Of.Status == EHypermonitorsStatus::Running) ? (Share >= 0.f ? FText::AsPercent(Share) : FText::GetEmpty())
                                                                                                                : HypermonitorsText::Status(Of);
     const auto Last = SNew(SVerticalBox);
-    Last->AddSlot().AutoHeight().HAlign(HAlign_Right)[Line(Note, 18, bAlarm ? FLinearColor::White : TextPrimary, bAlarm)];
+    Last->AddSlot().AutoHeight().HAlign(HAlign_Right)[Fitted(Note, 18, bAlarm ? FLinearColor::White : TextPrimary, bAlarm)];
     if (Share >= 0.f)
         Last->AddSlot().AutoHeight()[Bar(Share, BarColor(Of), 9)];
-    const auto Name = SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Line(HypermonitorsText::Name(Row.Name, Of), bNetwork ? 21 : 25)];
+    const auto Name = SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Named(Row, 21)];
+    TArray<FText> Under = {HypermonitorsText::Subject(Row.Name, Of)};
     if (bNetwork)
-        Name->AddSlot().AutoHeight()[Line(HypermonitorsText::NetworkName(Row.Network), 13, TextMuted)];
+        Under.Add(HypermonitorsText::NetworkName(Row.Network));
+    Under.RemoveAll([](const FText &Each) { return Each.IsEmpty(); });
+    if (Under.Num())
+        Name->AddSlot().AutoHeight()[Fitted(FText::Join(INVTEXT(" · "), Under), 14, TextMuted)];
     return Surface(SNew(SHorizontalBox) +
                        SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SImage).Image(&Dot).ColorAndOpacity(StatusColor(Of)).DesiredSizeOverride(FVector2D(20, 20))] +
                        SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12, 0)[Icon(Of, 42, Scale)] +
@@ -120,9 +183,16 @@ TSharedRef<SWidget> FHypermonitorsFaces::HandheldRow(const FHypermonitorsRow &Ro
     using namespace HypermonitorsUi;
     const FHypermonitorsReading &Of = Row.Reading;
     const bool bAlarm = Of.Alarm != EHypermonitorsAlarm::None, bNothing = Of.Kind == EHypermonitorsKind::None;
+    const auto Name = SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Named(Row, 27)];
+    TArray<FText> Under = {HypermonitorsText::Subject(Row.Name, Of)};
+    if (Of.IsStopped() && !Of.IsState()) // why it is 0
+        Under.Insert(HypermonitorsText::Status(Of), 0);
+    Under.RemoveAll([](const FText &Each) { return Each.IsEmpty(); });
+    if (Under.Num())
+        Name->AddSlot().AutoHeight()[Fitted(FText::Join(INVTEXT(" · "), Under), 17, TextMuted)];
     const auto Lines = SNew(SVerticalBox) +
                        SVerticalBox::Slot().FillHeight(1).VAlign(VAlign_Center)
-                           [SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(HypermonitorsText::Name(Row.Name, Of), 32)] +
+                           [SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Name] +
                             SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14, 0, 0, 0)
                                 [Line(bNothing || Of.IsOut() ? HypermonitorsText::Status(Of) : HypermonitorsText::Value(Of), 36, bNothing ? TextMuted : FLinearColor::White, true)]];
     if (Of.Share() >= 0.f)
@@ -178,7 +248,7 @@ TSharedRef<SWidget> FHypermonitorsFaces::Listed(const FHypermonitorsTile &Tile, 
         Of.StableSort([](const FHypermonitorsRow &A, const FHypermonitorsRow &B) { return A.Reading.Alarm != EHypermonitorsAlarm::None && B.Reading.Alarm == EHypermonitorsAlarm::None; });
     const double Head = FMath::Clamp(Size.Y * .14, 34., 80.);
     const FVector2D Area(Size.X - 24., Size.Y - Head - 22.);
-    const FPage Fit = FitPage(Area.X > Area.Y * 3.5 ? EHypermonitorsLayout::TwoColumns : EHypermonitorsLayout::OneColumn, Of.Num(), Area, bTotals ? FVector2D(480., 44.) : FVector2D(640., 50.));
+    const FPage Fit = FitPage(Area.X > Area.Y * 3.5 ? EHypermonitorsLayout::TwoColumns : EHypermonitorsLayout::OneColumn, Of.Num(), Area, bTotals ? FVector2D(480., 44.) : FVector2D(640., 58.));
     const int32 Own = FMath::Max(1, FMath::DivideAndRoundUp(Of.Num(), Fit.Rows * Fit.Columns));
     Pages = FMath::Max(Pages, Own);
     const FText Network = HypermonitorsText::NetworkName(Tile.Text);

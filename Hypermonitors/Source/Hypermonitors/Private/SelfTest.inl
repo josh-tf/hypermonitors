@@ -8,7 +8,9 @@
 #include "Buildables/FGBuildableGeneratorFuel.h"
 #include "Buildables/FGBuildableManufacturer.h"
 #include "Buildables/FGBuildablePipeline.h"
+#include "Buildables/FGBuildableDockingStation.h"
 #include "Buildables/FGBuildablePowerPole.h"
+#include "Buildables/FGBuildableTrainPlatformCargo.h"
 #include "Buildables/FGBuildableResourceSink.h"
 #include "Buildables/FGBuildableStorage.h"
 #include "FGBlueprintSubsystem.h"
@@ -55,6 +57,24 @@ struct FHypermonitorsSelfTest
     TArray<AFGBuildable *> Tanks; // Hyperstorage's, if it is installed too
     TArray<AHypermonitorsSensor *> OnTanks;
     static constexpr double InTanks = 123.;
+    // Buildings of Teleport Logistics, Hyperspawner and Hyperdepot, where they are installed too: they count what they move.
+    TArray<AFGBuildable *> Others; // to put monitors on
+    struct FFlowCheck
+    {
+        AHypermonitorsSensor *On;
+        float Want;
+        const TCHAR *Title, *Route;
+        bool bFluid;
+        UClass *Item;
+    };
+    TArray<FFlowCheck> Flows;
+    static constexpr int32 NetworkIcon = 7;
+    AFGBuildable *Lit = nullptr; // the personnel teleporter with power
+    AHypermonitorsSensor *OnHub = nullptr, *OnTraveller = nullptr, *OnPlainHub = nullptr, *OnPlainTraveller = nullptr; // plain: no icon
+    AFGBuildableStorage *Uploader = nullptr;
+    // Makes nothing: a jump pad with power, one without; and stations, which hold things.
+    TArray<TPair<AHypermonitorsSensor *, EHypermonitorsStatus>> Still; // spawners that don't run, and why
+    AHypermonitorsSensor *OnPad = nullptr, *OnDeadPad = nullptr, *OnTrucks = nullptr, *OnFreight = nullptr, *OnFluidFreight = nullptr;
     AHypermonitorsSensor *OnBox = nullptr, *OnBurner = nullptr, *OnPole = nullptr, *OnUnpowered = nullptr;
     float FluidWanted = 0.f;
     TArray<AFGBuildableGeneratorFuel *> SinkBurners;
@@ -169,6 +189,8 @@ struct FHypermonitorsSelfTest
     }
     void Feed()
     {
+        if (Uploader) // 10 a second
+            Uploader->GetStorageInventory()->AddStack(FInventoryStack(10, Plate), true);
         Tend(Smelter, false);
         Tend(Packager, true);
         for (AFGBuildableGeneratorFuel *Each : SinkBurners)
@@ -177,6 +199,278 @@ struct FHypermonitorsSelfTest
         if (Burner)
             if (const auto Fuels = Burner->GetDefaultFuelClasses(); Fuels.Num())
                 Fill(Burner->GetFuelInventory(), Fuels[0].LoadSynchronous(), 50);
+    }
+
+    AFGBuildablePipeline *Pipe(AActor *From, AActor *To)
+    {
+        const auto End = [](AActor *Of, EPipeConnectionType Not) -> UFGPipeConnectionComponent * {
+            TInlineComponentArray<UFGPipeConnectionComponent *> All(Of);
+            for (UFGPipeConnectionComponent *Each : All)
+                if (Each->GetPipeConnectionType() != Not)
+                    return Each;
+            return nullptr;
+        };
+        UFGPipeConnectionComponent *Out = End(From, EPipeConnectionType::PCT_CONSUMER), *In = End(To, EPipeConnectionType::PCT_PRODUCER);
+        if (!Out || !In)
+            return nullptr;
+        const FVector At = Out->GetComponentLocation(), Along = In->GetComponentLocation() - At;
+        auto *New = Build<AFGBuildablePipeline>(Factory(TEXT("Pipeline/Build_Pipeline")), At, [&](AFGBuildablePipeline *Of) {
+            *Of->GetMutableSplinePointData() = {FSplinePointData(FVector::ZeroVector, Along), FSplinePointData(Along, Along)};
+        });
+        if (!New)
+            return nullptr;
+        Out->SetConnection(New->GetPipeConnection0());
+        New->GetPipeConnection1()->SetConnection(In);
+        // Joined after they were spawned: one network again.
+        AFGPipeSubsystem *Pipes = AFGPipeSubsystem::Get(World);
+        Pipes->UnregisterFluidIntegrant(New);
+        Pipes->RegisterFluidIntegrant(New);
+        return New;
+    }
+
+    // --- Other mods' buildings ---
+    static bool Installed(const TCHAR *ModName) { return FindObject<UPackage>(nullptr, *FString::Printf(TEXT("/Script/%s"), ModName)) != nullptr; }
+    static void Put(UObject *Into, const TCHAR *Name, const FString &Value)
+    {
+        const FProperty *Property = FindFProperty<FProperty>(Into->GetClass(), Name);
+        if (!Property || !Property->ImportText_InContainer(*Value, Into, Into, PPF_None))
+            UE_LOG(LogHypermonitors, Error, TEXT("SELFTEST could not set %s of %s"), Name, *GetNameSafe(Into));
+    }
+    AFGBuildable *Other(const TCHAR *Class, const FVector &At, const TMap<FString, FString> &With = {})
+    {
+        AFGBuildable *New = Build<AFGBuildable>(FindObject<UClass>(nullptr, *(FString(TEXT("/Script/")) + Class)), At, [&](AFGBuildable *Of) {
+            for (const auto &[Name, Value] : With)
+                Put(Of, *Name, Value);
+        });
+        if (New)
+            Others.Add(New);
+        return New;
+    }
+    void Watch(AFGBuildable *Of, float Want, const TCHAR *Title, const TCHAR *Route, bool bFluid, UClass *Item)
+    {
+        if (Check(Of != nullptr, FString::Printf(TEXT("a building for %.0f a minute"), Want)))
+            Flows.Add({Sense(Of, Of->GetActorLocation()), Want, Title, Route, bFluid, Item});
+    }
+    void BuildOthers()
+    {
+        const auto At = [this](double X, double Y) { return Base + FVector(X, 40000. + Y, 0.); };
+        const TCHAR *const NoName = TEXT("");
+        UClass *Mk3 = Factory(TEXT("ConveyorBeltMk3/Build_ConveyorBeltMk3")), *Water = Load<UFGItemDescriptor>(TEXT("Resource/RawResources/Water/Desc_Water"));
+        auto *Pad = Build<AFGBuildableFactory>(Factory(TEXT("JumpPad/Build_JumpPadAdjustable")), At(0, 24000));
+        auto *DeadPad = Build<AFGBuildableFactory>(Factory(TEXT("JumpPad/Build_JumpPadAdjustable")), At(3000, 24000));
+        auto *Trucks = Build<AFGBuildableDockingStation>(Factory(TEXT("TruckStation/Build_TruckStation")), At(8000, 24000));
+        auto *Freight = Build<AFGBuildableTrainPlatformCargo>(Factory(TEXT("Train/Station/Build_TrainDockingStation")), At(14000, 24000));
+        auto *Fluids = Build<AFGBuildableTrainPlatformCargo>(Factory(TEXT("Train/Station/Build_TrainDockingStationLiquid")), At(20000, 24000));
+        if (Check(Pad && DeadPad && Trucks && Freight && Fluids && Join(Pad, SinkBurners[0]), TEXT("jump pads, a truck station and freight platforms")))
+        {
+            OnPad = Sense(Pad, Pad->GetActorLocation());
+            OnDeadPad = Sense(DeadPad, DeadPad->GetActorLocation());
+            Fill(Trucks->GetInventory(), Plate, 1200);
+            Fill(Freight->GetInventory(), Plate, 1200);
+            Fill(Fluids->GetInventory(), Water, 600000);
+            OnTrucks = Sense(Trucks, Trucks->GetActorLocation());
+            OnFreight = Sense(Freight, Freight->GetActorLocation());
+            OnFluidFreight = Sense(Fluids, Fluids->GetActorLocation());
+        }
+        const bool bSpawners = Installed(TEXT("Hyperspawner"));
+        const auto Spawner = [&](const TCHAR *Class, const FVector &Where, UClass *Item, const TCHAR *Rate) {
+            return Other(Class, Where, {{TEXT("Item"), Item->GetPathName()}, {TEXT("PerMinute"), Rate}});
+        };
+        if (bSpawners)
+        {
+            const auto StandsStill = [&](AFGBuildable *Of, EHypermonitorsStatus Why) {
+                if (Check(Of != nullptr, TEXT("a spawner that won't run")))
+                    Still.Emplace(Sense(Of, Of->GetActorLocation()), Why);
+            };
+            StandsStill(Spawner(TEXT("Hyperspawner.HyperspawnerBuilding"), At(0, 28000), Plate, TEXT("120")), EHypermonitorsStatus::NotConnected);
+            StandsStill(Other(TEXT("Hyperspawner.HyperspawnerBuilding"), At(3000, 28000)), EHypermonitorsStatus::NothingChosen);
+            StandsStill(Other(TEXT("Hyperspawner.HyperspawnerItemSink"), At(6000, 28000)), EHypermonitorsStatus::NotConnected);
+        }
+        if (bSpawners && Installed(TEXT("TeleportLogistics")))
+        {
+            const FString Plates = FGuid::NewGuid().ToString(), Wet = FGuid::NewGuid().ToString(), HubId = FGuid::NewGuid().ToString();
+            UClass *Network = FindObject<UClass>(nullptr, TEXT("/Script/TeleportLogistics.TeleportLogisticsSubsystem"));
+            for (TActorIterator<AActor> It(World, Network); It; ++It)
+            {
+                // The water is on a hub's network, which has an icon; the plates are on the default one, which has none.
+                Put(*It, TEXT("Channels"), FString::Printf(TEXT("((Id=%s,Name=\"Pumps\"))"), *HubId));
+                Put(*It, TEXT("Routes"), FString::Printf(TEXT("((Id=%s,Name=\"Plates\",Medium=Items),(Id=%s,Channel=%s,Name=\"Water\",Medium=Fluid))"), *Plates, *Wet, *HubId));
+            }
+            const TCHAR *const PlatesPath = TEXT("Default / Plates"), *const WaterPath = TEXT("Pumps / Water");
+            AFGBuildable *Source = Spawner(TEXT("Hyperspawner.HyperspawnerBuilding"), At(0, 0), Plate, TEXT("120"));
+            AFGBuildable *In = Other(TEXT("TeleportLogistics.TeleportLogisticsItemInput"), At(3000, 0), {{TEXT("RouteId"), Plates}, {TEXT("Label"), TEXT("Smelter hall")}});
+            AFGBuildable *Out = Other(TEXT("TeleportLogistics.TeleportLogisticsItemOutput"), At(6000, 0), {{TEXT("RouteId"), Plates}});
+            AFGBuildable *Drain = Other(TEXT("Hyperspawner.HyperspawnerItemSink"), At(9000, 0));
+            Check(Source && In && Out && Drain && Belt(Mk3, Source, In) && Belt(Mk3, Out, Drain), TEXT("a spawner, two item teleporters and a sink"));
+            Watch(Source, 120.f, NoName, NoName, false, Plate);
+            Watch(In, 120.f, TEXT("Smelter hall"), PlatesPath, false, Plate);
+            Watch(Out, 120.f, NoName, PlatesPath, false, Plate);
+            Watch(Drain, 120.f, NoName, NoName, false, Plate);
+            Source = Spawner(TEXT("Hyperspawner.HyperspawnerFluid"), At(0, 4000), Water, TEXT("90"));
+            In = Other(TEXT("TeleportLogistics.TeleportLogisticsFluidInput"), At(3000, 4000), {{TEXT("RouteId"), Wet}, {TEXT("Label"), TEXT("Pump house")}});
+            Out = Other(TEXT("TeleportLogistics.TeleportLogisticsFluidOutput"), At(6000, 4000), {{TEXT("RouteId"), Wet}});
+            Drain = Other(TEXT("Hyperspawner.HyperspawnerFluidSink"), At(9000, 4000));
+            Check(Source && In && Out && Drain && Pipe(Source, In) && Pipe(Out, Drain), TEXT("the same for water"));
+            Watch(Source, 90.f, NoName, NoName, true, Water);
+            Watch(In, 90.f, TEXT("Pump house"), WaterPath, true, Water);
+            Watch(Out, 90.f, NoName, WaterPath, true, Water);
+            Watch(Drain, 90.f, NoName, NoName, true, Water);
+            AFGBuildable *Hub = Other(TEXT("TeleportLogistics.TeleportLogisticsHub"), At(0, 8000), {{TEXT("TeleporterId"), HubId}, {TEXT("NetworkIcon"), FString::Printf(TEXT("(IconID=%d)"), NetworkIcon)}});
+            AFGBuildable *Traveller = Other(TEXT("TeleportLogistics.TeleportLogisticsTravelHub"), At(5000, 8000), {{TEXT("HubName"), TEXT("Base camp")}, {TEXT("HubChannel"), HubId}});
+            if (Check(Hub && Traveller, TEXT("a hub and a personnel teleporter")))
+            {
+                OnHub = Sense(Hub, Hub->GetActorLocation());
+                OnTraveller = Sense(Traveller, Traveller->GetActorLocation());
+                // Alone on its own burners' grid, as it takes 50 MW.
+                TArray<AFGBuildableGeneratorFuel *> Own;
+                for (int32 Index = 0; Index < 2; ++Index)
+                    if (auto *Each = Build<AFGBuildableGeneratorFuel>(Factory(TEXT("GeneratorBiomass/Build_GeneratorBiomass_Automated")), At(5000. + 2000. * Index, 11000)))
+                        Own.Add(Each);
+                if (Own.Num() == 2 && Join(Traveller, Own[0]) && Join(Traveller, Own[1]))
+                {
+                    SinkBurners.Append(Own); // fed with them
+                    Lit = Traveller;
+                }
+                Check(Lit != nullptr, TEXT("power for it"));
+            }
+            const FString PlainId = FGuid::NewGuid().ToString();
+            Hub = Other(TEXT("TeleportLogistics.TeleportLogisticsHub"), At(10000, 8000), {{TEXT("TeleporterId"), PlainId}});
+            Traveller = Other(TEXT("TeleportLogistics.TeleportLogisticsTravelHub"), At(15000, 8000), {{TEXT("HubChannel"), PlainId}});
+            if (Check(Hub && Traveller, TEXT("the same without names or an icon")))
+            {
+                OnPlainHub = Sense(Hub, Hub->GetActorLocation());
+                OnPlainTraveller = Sense(Traveller, Traveller->GetActorLocation());
+            }
+        }
+        if (bSpawners && Installed(TEXT("Hyperdepot")))
+        {
+            // Slow, as a new depot is full at one stack. 30 a minute in, for under two minutes.
+            const auto Depot = [](const TCHAR *Name) { return LoadClass<AFGBuildable>(nullptr, *FString::Printf(TEXT("/Hyperdepot/%s.%s_C"), Name, Name)); };
+            AFGBuildable *Source = Spawner(TEXT("Hyperspawner.HyperspawnerBuilding"), At(0, 14000), Load<UFGItemDescriptor>(TEXT("Resource/Parts/IronRod/Desc_IronRod")), TEXT("30"));
+            auto *DepotPort = Build<AFGBuildable>(Depot(TEXT("Build_HyperdepotPort")), At(3000, 14000));
+            Check(Source && DepotPort && Belt(Mk3, Source, DepotPort), TEXT("a spawner and a depot port"));
+            Watch(DepotPort, 30.f, NoName, NoName, false, Load<UFGItemDescriptor>(TEXT("Resource/Parts/IronRod/Desc_IronRod")));
+            Uploader = Build<AFGBuildableStorage>(Depot(TEXT("Build_HyperdepotUploader")), At(3000, 18000));
+            Watch(Uploader, 600.f, NoName, NoName, false, Plate);
+        }
+    }
+    void Says(const AHypermonitorsSensor *On, const TCHAR *Want, EHypermonitorsKind Kind)
+    {
+        const FHypermonitorsReading &R = On->GetReading();
+        const FString Value = HypermonitorsText::Value(R).ToString();
+        Check(R.Kind == Kind && Value.Equals(Want), FString::Printf(TEXT("%s says \"%s\" (want \"%s\"), of \"%s\", \"%s\""), *GetNameSafe(On->GetTarget()), *Value, Want,
+                                                                    *HypermonitorsText::Name(FString(), R).ToString(), *HypermonitorsText::Detail(R).ToString()));
+    }
+    void OthersRead()
+    {
+        for (const auto &[On, Why] : Still)
+        {
+            const FHypermonitorsReading &R = On->GetReading();
+            const FString Title = HypermonitorsText::Title(FString(), R).ToString();
+            Check(R.Status == Why && !Title.IsEmpty() && !Title.Contains(TEXT("Hyper")) && HypermonitorsText::Title(TEXT("Mine"), R).ToString().Equals(TEXT("Mine")) &&
+                      HypermonitorsText::Subject(TEXT("Mine"), R).ToString().StartsWith(Title),
+                  FString::Printf(TEXT("\"%s\", \"%s\", stands still: \"%s\" (status %d, want %d)"), *Title, *HypermonitorsText::Subject(FString(), R).ToString(), *HypermonitorsText::Summary(R).ToString(), int32(R.Status), int32(Why)));
+        }
+        if (OnFluidFreight)
+        {
+            Check(AHypermonitorsSensor::SteadyRate(240140.f, 0.f) == 240000.f && AHypermonitorsSensor::SteadyRate(238100.f, 240000.f) == 240000.f && AHypermonitorsSensor::SteadyRate(120.f, 780.f) == 120.f &&
+                      AHypermonitorsSensor::SteadyRate(1875.4f, 0.f) == 1875.f && AHypermonitorsSensor::SteadyRate(3.5f, 0.f) == 3.5f, TEXT("steady rates"));
+            Says(OnPad, TEXT("Ready"), EHypermonitorsKind::Consumer);
+            Says(OnDeadPad, TEXT("No power"), EHypermonitorsKind::Consumer);
+            const FHypermonitorsReading &R = OnPad->GetReading();
+            const TArray<FHypermonitorsReading> More = OnPad->Others();
+            Check(R.Value > 0.f && R.Share() < 0.f && More.Num() == 1 && More[0].Metric == EHypermonitorsMetric::Power && FMath::IsNearlyEqual(More[0].Value, R.Value),
+                  FString::Printf(TEXT("a jump pad's power is a choice: \"%s\" %.1f of %.1f"), More.Num() ? *HypermonitorsText::Value(More[0]).ToString() : TEXT(""), R.Value, R.Max));
+            const FHypermonitorsRow Row = OnPad->ToRow();
+            const TArray<FHypermonitorsRow> Sum = HypermonitorsText::Totals({Row, Row});
+            Check(Sum.Num() == 1 && FMath::IsNearlyEqual(Sum[0].Reading.Value, 2.f * R.Value) && !HypermonitorsText::Value(Sum[0].Reading).ToString().IsEmpty(), TEXT("and still adds up"));
+            Near(OnTrucks, EHypermonitorsKind::Storage, 1200.f, .001f, TEXT("a truck station"));
+            Near(OnFreight, EHypermonitorsKind::Storage, 1200.f, .001f, TEXT("a freight platform"));
+            Near(OnFluidFreight, EHypermonitorsKind::Tank, 600.f, .001f, TEXT("a fluid freight platform"));
+            for (const AHypermonitorsSensor *Each : {OnTrucks, OnFreight, OnFluidFreight})
+                Check(Each->GetReading().Max >= Each->GetReading().Value, FString::Printf(TEXT("%s says \"%s\", of \"%s\", \"%s\""), *GetNameSafe(Each->GetTarget()), *HypermonitorsText::Value(Each->GetReading()).ToString(),
+                                                                                     *HypermonitorsText::Name(FString(), Each->GetReading()).ToString(), *HypermonitorsText::Detail(Each->GetReading()).ToString()));
+        }
+        for (const FFlowCheck &Each : Flows)
+        {
+            const FHypermonitorsReading &R = Each.On->GetReading();
+            const FString Name = Each.On->GetTarget() ? Each.On->GetTarget()->GetClass()->GetName() : TEXT("?");
+            Near(Each.On, EHypermonitorsKind::Flow, Each.Want, .07f, *Name);
+            Check(R.IsFluid() == Each.bFluid && *R.Item == Each.Item && !R.bMixed && R.Status == EHypermonitorsStatus::Running && R.Title.Equals(Each.Title) && R.Route.ToString().Equals(Each.Route),
+                  FString::Printf(TEXT("%s: \"%s\" on \"%s\", of %s%s, \"%s\", \"%s\", \"%s\""), *Name, *R.Title, *R.Route.ToString(), *GetNameSafe(*R.Item), R.IsFluid() ? TEXT(", a fluid") : TEXT(""),
+                                  *HypermonitorsText::Name(FString(), R).ToString(), *HypermonitorsText::Value(R).ToString(), *HypermonitorsText::Detail(R).ToString()));
+        }
+        for (const FFlowCheck &Each : Flows)
+        {
+            const int32 Want = FString(Each.Route).StartsWith(TEXT("Pumps")) ? NetworkIcon : INDEX_NONE, Got = Each.On->GetReading().Icon.IconID;
+            Check(Got == Want, FString::Printf(TEXT("%s has icon %d (want %d)"), *GetNameSafe(Each.On->GetTarget()), Got, Want));
+        }
+        if (OnPlainHub && OnPlainTraveller)
+        {
+            // A hub nobody named is "Hub 1A2B3C4D"; a personnel teleporter's own such name is left out.
+            const FHypermonitorsReading &Hub = OnPlainHub->GetReading(), &Traveller = OnPlainTraveller->GetReading();
+            Check(Hub.Title.StartsWith(TEXT("Hub ")) && Traveller.Title.IsEmpty() && Traveller.Route.ToString().Equals(Hub.Title) && Hub.Icon.IconID == INDEX_NONE && Traveller.Icon.IconID == INDEX_NONE,
+                  FString::Printf(TEXT("without names or an icon: \"%s\", \"%s\" on \"%s\", icons %d and %d"), *Hub.Title, *Traveller.Title, *Traveller.Route.ToString(), Hub.Icon.IconID, Traveller.Icon.IconID));
+        }
+        if (OnHub && OnTraveller)
+        {
+            Check(OnHub->GetReading().Icon.IconID == NetworkIcon && OnTraveller->GetReading().Icon.IconID == NetworkIcon,
+                  FString::Printf(TEXT("a hub has icon %d, its personnel teleporter %d (want %d)"), OnHub->GetReading().Icon.IconID, OnTraveller->GetReading().Icon.IconID, NetworkIcon));
+            Says(OnHub, TEXT("No power"), EHypermonitorsKind::Consumer);
+            Says(OnTraveller, OnTraveller->GetTarget() == Lit ? TEXT("Ready") : TEXT("No power"), EHypermonitorsKind::Consumer);
+            const FHypermonitorsReading &Hub = OnHub->GetReading(), &Traveller = OnTraveller->GetReading();
+            Check(Hub.Kind == EHypermonitorsKind::Consumer && Hub.Title.Equals(TEXT("Pumps")) && Traveller.Kind == EHypermonitorsKind::Consumer && Traveller.Title.Equals(TEXT("Base camp")) &&
+                      Traveller.Route.ToString().Equals(Hub.Title),
+                  FString::Printf(TEXT("a hub \"%s\", and \"%s\" on \"%s\""), *Hub.Title, *Traveller.Title, *Traveller.Route.ToString()));
+        }
+        if (Flows.Num())
+        {
+            AFGBuildable *Running = Flows[0].On->GetTarget();
+            AHypermonitorsSensor *New = Sense(Running, Running->GetActorLocation());
+            New->Sample(.01f);
+            Check(New->GetReading().Kind == EHypermonitorsKind::Flow && New->GetReading().Status == EHypermonitorsStatus::None, FString::Printf(TEXT("a new monitor blames nothing yet (status %d)"), int32(New->GetReading().Status)));
+        }
+        for (const FFlowCheck &Each : Flows)
+            if (Each.On->GetReading().Extra >= 0.f)
+            {
+                FHypermonitorsSensorSettings Set = Each.On->GetSettings();
+                Set.Metric = EHypermonitorsMetric::Stock;
+                Each.On->Configure(Set);
+                Each.On->Sample(.01f);
+                const FHypermonitorsReading &R = Each.On->GetReading();
+                Check(R.Metric == EHypermonitorsMetric::Stock && R.Max > 0.f && R.Value >= 0.f && R.Value <= R.Max, FString::Printf(TEXT("its contents: \"%s\""), *HypermonitorsText::Value(R).ToString()));
+            }
+    }
+    /** Rates from a running total alone, by hand: steady, a trickle, bursts, and after each a stop. */
+    void Rates()
+    {
+        AHypermonitorsSensor *Sensor = Lister[0];
+        const auto Run = [Sensor](const TCHAR *What, float PerMinute, float Every, float Within, FHypermonitorsSelfTest &Test) {
+            Sensor->Flowed.Reset();
+            Sensor->SmoothedFlow = -1.f;
+            double Total = 0.;
+            float Low = MAX_flt, High = 0.f, Rate = 0.f;
+            for (int32 Step = 1; Step <= 400; ++Step) // 200 s
+            {
+                Total = FMath::FloorToDouble(Step * .5 / Every) * PerMinute * Every / 60.;
+                Rate = Sensor->FlowRate(Total, false, .5f);
+                if (Step > 200)
+                {
+                    Low = FMath::Min(Low, Rate);
+                    High = FMath::Max(High, Rate);
+                }
+            }
+            for (int32 Step = 0; Step < 140; ++Step)
+                Rate = Sensor->FlowRate(Total, false, .5f);
+            Test.Check(Low >= PerMinute * (1.f - Within) && High <= PerMinute * (1.f + Within) && Rate == 0.f,
+                       FString::Printf(TEXT("%s: %.1f to %.1f of %.1f a minute, then %.1f"), What, Low, High, PerMinute, Rate));
+        };
+        Run(TEXT("steady"), 780.f, .5f, .02f, *this);
+        Run(TEXT("Flux"), 240000.f, .5f, .02f, *this);
+        Run(TEXT("a trickle"), 6.f, 10.f, .2f, *this);
+        Run(TEXT("bursts"), 300.f, 20.f, .35f, *this);
+        Sensor->Flowed.Reset();
+        Sensor->SmoothedFlow = -1.f;
     }
 
     bool BuildAll()
@@ -215,24 +509,9 @@ struct FHypermonitorsSelfTest
         AFGBuildableConveyorBelt *Slow = Belt(Mk1, SlowSource, SlowSink), *Ingots = Belt(Mk1, Smelter, IngotSink);
         Fast = Belt(Mk3, FastSource, FastSink);
 
-        AFGBuildablePipeline *Pipe = nullptr;
-        TInlineComponentArray<UFGPipeConnectionComponent *> Outs(Packager), Ins(Tank);
-        UFGPipeConnectionComponent *const *Out = Outs.FindByPredicate([](const UFGPipeConnectionComponent *Each) { return Each->GetPipeConnectionType() == EPipeConnectionType::PCT_PRODUCER; });
-        if (Out && Ins.Num())
-        {
-            const FVector From = (*Out)->GetComponentLocation(), Along = Ins[0]->GetComponentLocation() - From;
-            Pipe = Build<AFGBuildablePipeline>(Factory(TEXT("Pipeline/Build_Pipeline")), From, [&](AFGBuildablePipeline *New) {
-                *New->GetMutableSplinePointData() = {FSplinePointData(FVector::ZeroVector, Along), FSplinePointData(Along, Along)};
-            });
-        }
-        if (!Check(Slow && Ingots && Fast && Pipe, TEXT("belts and a pipe built")))
+        AFGBuildablePipeline *Line = Pipe(Packager, Tank);
+        if (!Check(Slow && Ingots && Fast && Line, TEXT("belts and a pipe built")))
             return false;
-        (*Out)->SetConnection(Pipe->GetPipeConnection0());
-        Pipe->GetPipeConnection1()->SetConnection(Ins[0]);
-        // Joined after they were spawned: one network again.
-        AFGPipeSubsystem *Pipes = AFGPipeSubsystem::Get(World);
-        Pipes->UnregisterFluidIntegrant(Pipe);
-        Pipes->RegisterFluidIntegrant(Pipe);
 
         for (const TCHAR *Path :
              {TEXT("SmelterMk1/Build_SmelterMk1"), TEXT("ConstructorMk1/Build_ConstructorMk1"), TEXT("AssemblerMk1/Build_AssemblerMk1"), TEXT("FoundryMk1/Build_FoundryMk1"),
@@ -277,7 +556,7 @@ struct FHypermonitorsSelfTest
         OnFast = Sense(Fast, Middle(Fast) + FVector(0., 95., 10.), EHypermonitorsMount::Belt);
         OnIngots = Sense(Ingots, Middle(Ingots), EHypermonitorsMount::Belt);
         OnSmelter = Sense(Smelter, Smelter->GetActorLocation() + FVector(0., 0., 200.));
-        OnPipe = Sense(Pipe, Pipe->GetActorLocation() + FVector(0., 0., 78.), EHypermonitorsMount::Pipe);
+        OnPipe = Sense(Line, Line->GetActorLocation() + FVector(0., 0., 78.), EHypermonitorsMount::Pipe);
         OnTank = Sense(Tank, Tank->GetActorLocation());
         OnBox = Sense(FastSink, FastSink->GetActorLocation() + FVector(0., 0., 200.));
         OnBurner = Sense(Burner, Burner->GetActorLocation());
@@ -673,6 +952,7 @@ struct FHypermonitorsSelfTest
                   FString::Printf(TEXT("%s holds %.1f of %.0f m3"), *GetNameSafe(On->GetTarget()), Read.Value, Read.Max));
         }
         Machines.Append(Tanks);
+        Machines.Append(Others);
         // How far in front of its port a panel ends up, as measured on the exported collision.
         const TMap<FString, double> Want = {{TEXT("Build_ConstructorMk1_C Input0"), 100.}, {TEXT("Build_ConstructorMk1_C Output0"), 128.}, {TEXT("Build_Blender_C Input0"), 18.},
                                             {TEXT("Build_OilRefinery_C Input0"), 49.}};
@@ -1231,11 +1511,14 @@ struct FHypermonitorsSelfTest
         if (!Test->BuildAll())
             return Test->Finish();
         Test->Screens();
+        Test->Rates();
+        Test->BuildOthers();
         Test->BuildPorts();
         Test->Probes();
         // Machines average over the last minute or so.
         Test->Later(100.f, [Test] {
             Test->Readings();
+            Test->OthersRead();
             Test->Choices();
             Test->Handheld();
             Test->Ports();
