@@ -165,6 +165,8 @@ editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal
 reduction = unreal.StaticMeshReductionOptions()
 reduction.set_editor_property("auto_compute_lod_screen_size", False)
 levels = []
+# Unreal's reducer pulls single corners out of a shape, so it bends. These distances keep that under a pixel; models under
+# 2,500 triangles stay full, as the sensor bent up close.
 for triangles, screen in ((1.0, 1.0), (0.5, 0.2), (0.2, 0.07)):
     level = unreal.StaticMeshReductionSettings()
     level.set_editor_property("percent_triangles", triangles)
@@ -185,7 +187,7 @@ def model(name, bounds, boxes, slots=slots):
     for got, want in zip((box.min, box.max), bounds):
         if max(abs(a - b) for a, b in zip((got.x, got.y, got.z), want)) > 2:
             raise RuntimeError("%s was imported with the wrong size or axes: %s" % (name, box))
-    if editor.set_lods(mesh, reduction) != len(levels):
+    if mesh.get_num_triangles(0) >= 2500 and editor.set_lods(mesh, reduction) != len(levels):
         raise RuntimeError("Could not make LODs for " + name)
     # Boxes, for the build gun, the Use key and the player to hit.
     editor.remove_collisions(mesh)
