@@ -476,7 +476,10 @@ def textured(glow=(.06, .85, .12)):
     return m, light
 
 
-def dressed(work, screen_picture="decal_screen.png", glow=(.06, .85, .12)):
+GREEN = (.06, .85, .12)
+
+
+def dressed(work, screen_picture="decal_screen.png", glow=GREEN):
     """The model in its textures, in the open scene, with a picture on its display."""
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -2.125, MIDDLE), rotation=(math.pi / 2, 0, 0))
     screen = bpy.context.object
@@ -527,44 +530,24 @@ def look(work):
         bpy.ops.render.render(write_still=True)
 
 
-def media(work):
-    """The pictures scripts/make-banner.mjs uses, on nothing: as usual, scanning, and in alarm."""
-    for name, shown, glow, way in (("handheld", "screen_calm", (.06, .85, .12), (.42, -1, .28)), ("handheld-scan", "screen_scan", (.06, .85, .12), (.42, -1, .28)), ("handheld-alarm", "screen", (.9, .05, .03), (-.42, -1, .28))):
-        page_picture(work, "decal_%s.png" % shown, glow, way, ROOT / ("docs/media/render-%s.png" % name))
-
-
-def icon(work):
-    """The inventory's, 512 and 256 px, with every mod's icon camera and light (tools/blender-parts/icons.py)."""
+def picture(work, shown, glow, files, round_, up):
+    """With every mod's icon camera and light (tools/blender-parts/icons.py)."""
     sys.path.insert(0, str(TOP / "tools/blender-parts"))
     from icons import shoot
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    obj, _ = dressed(work, "../boards/Handheld.png")
-    shoot([obj], {size: ROOT / ("assets/icons/T_HypermonitorsHandheld_%d.png" % size) for size in (512, 256)}, 30, 14)
+    obj, _ = dressed(work, shown, glow)
+    shoot([obj], files, round_, up)
 
 
-def page_picture(work, shown, glow, way, file):
-    """1024 px on nothing, as make-models.py's pictures look."""
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    dressed(work, shown, glow)
-    scene = bpy.context.scene
-    scene.render.engine, scene.eevee.taa_render_samples, scene.render.film_transparent = "BLENDER_EEVEE_NEXT", 32, True
-    scene.view_settings.view_transform, scene.view_settings.exposure = "Standard", -.45
-    scene.world = bpy.data.worlds.new("w")
-    scene.world.use_nodes = True
-    scene.world.node_tree.nodes["Background"].inputs[0].default_value = (.8, .82, .86, 1)
-    scene.world.node_tree.nodes["Background"].inputs[1].default_value = .55
-    for at, energy in (((1, -1, 1.6), 4), ((-1, -.4, .8), 2)) + ((((-1, 1, 1.4), 4),) if way[1] > 0 else ()):
-        sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-        sun.data.energy, sun.rotation_euler = energy, Vector(at).to_track_quat("Z", "Y").to_euler()
-        scene.collection.objects.link(sun)
-    scene.camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
-    scene.collection.objects.link(scene.camera)
-    focus, way = Vector((0, 0, 5.2)), Vector(way).normalized()
-    scene.camera.data.type, scene.camera.data.ortho_scale = "ORTHO", 34.5
-    scene.camera.location, scene.camera.rotation_euler = focus + way * 90, way.to_track_quat("Z", "Y").to_euler()
-    scene.render.resolution_x = scene.render.resolution_y = 1024
-    scene.render.filepath = str(file)
-    bpy.ops.render.render(write_still=True)
+def media(work):
+    """The pictures scripts/make-banner.mjs uses, on nothing: as usual, scanning, and in alarm."""
+    for name, shown, glow, round_ in (("handheld", "screen_calm", GREEN, 23), ("handheld-scan", "screen_scan", GREEN, 23), ("handheld-alarm", "screen", (.9, .05, .03), -23)):
+        picture(work, "decal_%s.png" % shown, glow, {1024: ROOT / ("docs/media/render-%s.png" % name)}, round_, 14)
+
+
+def icon(work):
+    """The inventory's, 512 and 256 px."""
+    picture(work, "../boards/Handheld.png", GREEN, {size: ROOT / ("assets/icons/T_HypermonitorsHandheld_%d.png" % size) for size in (512, 256)}, 30, 14)
 
 
 if __name__ == "__main__":

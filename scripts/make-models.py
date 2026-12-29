@@ -546,18 +546,6 @@ for _name, (_w, _h, _, _, _columns, _rows) in SCREENS.items():
     PREVIEWS[_name + "Legs"] = (lambda a_=(_name, _w, _h, _columns, _rows, True): preview_screen(*a_), (FRONT, BACK), 1.3)
 
 
-def crop_to(objects, camera, margin=1.04):
-    """Slides and backs the camera off until the objects just fill the square."""
-    turn = camera.matrix_world.to_quaternion()
-    back, half = turn.inverted(), math.tan(math.atan(18 / camera.data.lens)) / margin
-    bpy.context.view_layer.update()
-    points = [back @ (o.matrix_world @ v.co) for o in objects for v in o.data.vertices]
-    # Seen from (x, y, z) every point must satisfy |px - x| <= half * (z - pz), and so for y.
-    reach = [[max(sign * p[i] + half * p.z for p in points) for sign in (1, -1)] for i in (0, 1)]
-    z = max(sum(pair) for pair in reach) / (2 * half)
-    camera.location = turn @ Vector(((reach[0][0] - reach[0][1]) / 2, (reach[1][0] - reach[1][1]) / 2, z))
-
-
 def page_mount(name, light, reading, height, both=True):
     """A monitor for the page: its mount alone, as nothing of the game's belongs in our pictures."""
     ours = build(name)
@@ -581,21 +569,6 @@ def icon(name, make, round_, up):
     """The build menu's 512 and 256, with every mod's icon camera and light (tools/blender-parts/icons.py)."""
     start()
     shoot(make(), {size: ROOT / ("assets/icons/T_Hypermonitors%s_%d.png" % (name, size)) for size in (512, 256)}, round_, up)
-
-
-def shot(path, ours, direction, size):
-    scene = bpy.context.scene
-    # The kit's camera frames by the bounding sphere; an icon should fill its square, so set the scene up small and reframe.
-    render_look(path.with_suffix(""), (), size, ours, 1.25, 85, True)
-    camera = scene.camera
-    camera.rotation_euler = (-Vector(direction)).to_track_quat("-Z", "Y").to_euler()
-    bpy.context.view_layer.update()
-    crop_to(ours, camera)
-    distance = camera.location.length
-    camera.data.clip_start, camera.data.clip_end = distance * .4, distance * 2
-    scene.eevee.taa_render_samples = 256
-    scene.render.filepath = str(path)
-    bpy.ops.render.render(write_still=True)
 
 
 def icon_sensor():
@@ -666,6 +639,6 @@ else:
         if name in ICONS:
             icon(name, *ICONS[name])
         else:
-            make, direction = PAGE[name]
+            make, (x, y, z) = PAGE[name]  # from where, as a direction
             start()
-            shot(ROOT / ("docs/media/render-%s.png" % name), make(), direction, 1024)
+            shoot(make(), {1024: ROOT / ("docs/media/render-%s.png" % name)}, math.degrees(math.atan2(x, -y)), math.degrees(math.atan2(z, math.hypot(x, y))))
