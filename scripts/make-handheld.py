@@ -408,6 +408,8 @@ def material(stuff, decal):
 
 
 def bake(work, which, pixels=2048, samples=16):
+    if which not in PASSES:
+        raise SystemExit("The pass is one of " + ", ".join(PASSES))
     bpy.ops.wm.open_mainfile(filepath=str(work / "handheld.blend"))
     obj = bpy.data.objects["Handheld"]
     image = bpy.data.images.new(which, pixels, pixels, alpha=False)
