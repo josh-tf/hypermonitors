@@ -610,6 +610,11 @@ msgctxt "Hypermonitors,UiClear"
 msgid "Clear"
 msgstr "비우기"
 
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiClose"
+msgid "Close"
+msgstr "닫기"
+
 #: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiDashboard"
 msgid "Dashboard"

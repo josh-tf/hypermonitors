@@ -43,7 +43,7 @@ TSharedRef<SWidget> WindowOption(const FText &Name, TFunction<bool()> Get, TFunc
         Surface(SNew(SBox).Visibility_Lambda([Get] { return Get() ? EVisibility::HitTestInvisible : EVisibility::Hidden; })[Surface(SNullWidget::NullWidget, FSlateColor(Orange), FMargin(0))],
                 FSlateColor(Well), FMargin(3)),
         FSlateColor(TextMuted), FMargin(2))];
-    return SNew(SButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity(ButtonGrey).ContentPadding(FMargin(10, 5)).VAlign(VAlign_Center).OnClicked_Lambda([Flip] {
+    return SNew(SHypermonitorsButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity(ButtonGrey).ContentPadding(FMargin(10, 5)).VAlign(VAlign_Center).OnClicked_Lambda([Flip] {
         Flip();
         return FReply::Handled();
     })[SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)[Tick] +
@@ -182,7 +182,7 @@ TSharedRef<SWidget> UHypermonitorsWindow::RebuildWidget()
     using namespace HypermonitorsUi;
     const auto TitleBar = Surface(
         SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(16, 0)[Line(Title(), 18)] +
-            SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(54).HeightOverride(42)[Action(FText::FromString(TEXT("×")), [this] { return Close(); })]],
+            SHorizontalBox::Slot().AutoWidth()[SNew(SBox).ToolTipText(NSLOCTEXT("Hypermonitors", "UiClose", "Close")).WidthOverride(54).HeightOverride(42)[Action(FText::FromString(TEXT("×")), [this] { return Close(); })]],
         FSlateColor(Hex(TEXT("3E3E3E"))), FMargin(0));
     const auto Window = SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[TitleBar] +
                         SVerticalBox::Slot().AutoHeight()[Surface(SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Body()] +
@@ -198,6 +198,7 @@ TSharedRef<SWidget> UHypermonitorsWindow::RebuildWidget()
 void UHypermonitorsWindow::NativeConstruct()
 {
     Super::NativeConstruct();
+    SetAllNavigationRules(EUINavigationRule::Wrap, NAME_None); // Tab stays in the window
     // Focus on the window, not a field, so the Use key closes it straight away; click a field to type.
     SetKeyboardFocus();
     if (auto *Server = Remote())
@@ -265,6 +266,8 @@ FReply UHypermonitorsWindow::NativeOnPreviewKeyDown(const FGeometry &Geometry, c
     // repeat, so holding the press that opened the window doesn't shut it.
     if (!Key.IsRepeat() && !IsTyping() && UFGInputLibrary::GetAbbreviatedKeyName(Pressed).EqualTo(WindowUseKey(GetOwningPlayer())))
         return Close();
+    if (Pressed == EKeys::Tab) // the game leaves it out of its menus too
+        return FReply::Handled().SetNavigation(Key.IsShiftDown() ? EUINavigation::Previous : EUINavigation::Next, ENavigationGenesis::Keyboard);
     return Super::NativeOnPreviewKeyDown(Geometry, Key);
 }
 
@@ -307,7 +310,7 @@ TSharedRef<SWidget> UHypermonitorsWindow::Field(const TAttribute<FText> &Caption
 
 TSharedRef<SWidget> UHypermonitorsWindow::NetworkButtons()
 {
-    return SNew(SBox).MaxDesiredHeight(76)[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(Networks, SWrapBox).UseAllottedSize(true)]];
+    return SNew(SBox).MaxDesiredHeight(76)[SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll) + SScrollBox::Slot()[SAssignNew(Networks, SWrapBox).UseAllottedSize(true)]];
 }
 
 void UHypermonitorsWindow::FillNetworks(const FString &Also, TFunction<void(const FString &)> Pick, TFunction<bool(const FString &)> IsPicked)
@@ -502,6 +505,7 @@ TSharedRef<SWidget> UHypermonitorsListWindow::SensorList(float Height)
                              .ListViewStyle(&ViewStyle)
                              .ListItemsSource(&Shown)
                              .SelectionMode(ESelectionMode::None)
+                             .IsFocusable(false) // its buttons are
                              .OnGenerateRow_Lambda([this](FItem Item, const TSharedRef<STableViewBase> &Owner) { return MakeRow(Item, Owner); })] +
         SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(STextBlock).Text_Lambda([Note] { return Note(); }).Font(Font(14)).ColorAndOpacity(TextMuted).Visibility(EVisibility::HitTestInvisible)];
     return SNew(SVerticalBox) +
@@ -811,7 +815,7 @@ void UHypermonitorsScreenWindow::ShowSelected()
                     return FReply::Handled();
                 },
                 [this, Name] { return Board->GetSelected() && Board->GetSelected()->Text.TrimEnd() == Name; })];
-        Across->AddSlot().FillWidth(1).VAlign(VAlign_Center).Padding(0, 0, 14, 0)[SNew(SBox).MaxDesiredHeight(76)[SNew(SScrollBox) + SScrollBox::Slot()[Wrap]]];
+        Across->AddSlot().FillWidth(1).VAlign(VAlign_Center).Padding(0, 0, 14, 0)[SNew(SBox).MaxDesiredHeight(76)[SNew(SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll) + SScrollBox::Slot()[Wrap]]];
     }
     Choice(NSLOCTEXT("Hypermonitors", "UiRemove", "Remove"), [this] { Board->RemoveSelected(); }, nullptr);
     Inspector->SetContent(Across);
@@ -956,7 +960,7 @@ TSharedRef<ITableRow> UHypermonitorsScreenWindow::MakeRow(FItem Item, const TSha
         Main = SNew(SHypermonitorsPiece).Tile(Tile).OnClicked_Lambda(Click)[Texts];
     }
     else
-        Main = SNew(SButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity(ButtonGrey).ContentPadding(FMargin(4, 2)).VAlign(VAlign_Center).OnClicked_Lambda([Click] {
+        Main = SNew(SHypermonitorsButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity(ButtonGrey).ContentPadding(FMargin(4, 2)).VAlign(VAlign_Center).OnClicked_Lambda([Click] {
             Click();
             return FReply::Handled();
         })[Texts];
@@ -1206,12 +1210,12 @@ TSharedRef<ITableRow> UHypermonitorsHandheldWindow::MakeRow(FItem Item, const TS
         .Padding(FMargin(0, 0, 0, 2))
         .ShowSelection(false)
             [SNew(SHorizontalBox) +
-             SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity(ButtonGrey).ContentPadding(FMargin(6, 5)).ToolTipText(NSLOCTEXT("Hypermonitors", "UiPin", "Pin to the device")).OnClicked_Lambda([this, Id] {
+             SHorizontalBox::Slot().AutoWidth()[SNew(SHypermonitorsButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity(ButtonGrey).ContentPadding(FMargin(6, 5)).ToolTipText(NSLOCTEXT("Hypermonitors", "UiPin", "Pin to the device")).OnClicked_Lambda([this, Id] {
                  Toggle(Id);
                  return FReply::Handled();
              })[WindowPlace([this, Id] { return Pinned.Contains(Id); }, [this, Id] { return Pinned.Find(Id); })]] +
              SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0)
-                 [SNew(SButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity_Lambda([this, Item] { return FSlateColor(Selected == Item ? ButtonOrange : ButtonGrey); }).ContentPadding(FMargin(10, 2)).VAlign(VAlign_Center).OnClicked_Lambda([this, Item] {
+                 [SNew(SHypermonitorsButton).ButtonStyle(&ButtonStyle()).ButtonColorAndOpacity_Lambda([this, Item] { return FSlateColor(Selected == Item ? ButtonOrange : ButtonGrey); }).ContentPadding(FMargin(10, 2)).VAlign(VAlign_Center).OnClicked_Lambda([this, Item] {
                      Select(Item);
                      return FReply::Handled();
                  })[WindowRow(Item, [this, Item] { return bPinnedOnly || bAllNetworks ? HypermonitorsText::NetworkName(Item->Network) : FText::GetEmpty(); }, [this, Item] { return Selected == Item; })]]];

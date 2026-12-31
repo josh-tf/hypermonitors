@@ -70,6 +70,8 @@ Look at a monitor or sensor and press your interact key (E by default).
 
 At the bottom is a graph of the last 10 minutes. Press **Save** to keep your changes; closing with Esc doesn't.
 
+Tab moves between the buttons and fields, and Enter or Space presses the button with the white outline. It works in the screens' windows too, except for the tiles of a dashboard you lay out yourself.
+
 These are the three looks, for the same generator:
 
 | **Reading** | **Graph** | **Big number** |
