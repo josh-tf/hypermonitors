@@ -23,7 +23,7 @@ inline FLinearColor Hex(const TCHAR *Value) { return FLinearColor(FColor::FromHe
 inline const FLinearColor TextPrimary = Hex(TEXT("E8E8E8")), TextMuted = Hex(TEXT("ADADAD")), Orange = Hex(TEXT("E8963C"));
 inline const FLinearColor Green = Hex(TEXT("5FBF6A")), Red = Hex(TEXT("E5483A")), Amber = Hex(TEXT("F2C14E")), Grey = Hex(TEXT("6A6E74"));
 inline const FLinearColor Panel = Hex(TEXT("202021")), PanelRaised = Hex(TEXT("333333")), Well = Hex(TEXT("141414"));
-inline const FLinearColor Face = Hex(TEXT("0F1012")), FaceAlarm = Hex(TEXT("3A100C")), Track = Hex(TEXT("3A3D42"));
+inline const FLinearColor Face = Hex(TEXT("0F1012")), FaceAlarm = Hex(TEXT("3A100C")), RowAlarm = Hex(TEXT("7A1E15")), Track = Hex(TEXT("3A3D42"));
 
 inline FSlateFontInfo Font(float Size, bool bBold = false)
 {
@@ -34,7 +34,7 @@ inline FSlateFontInfo Font(float Size, bool bBold = false)
                             : FCoreStyle::GetDefaultFontStyle(bBold ? TEXT("Bold") : TEXT("Regular"), Size);
 }
 /** One line, cut with an ellipsis where it doesn't fit. */
-inline TSharedRef<STextBlock> Line(const TAttribute<FText> &Value, float Size, const FLinearColor &Color = TextPrimary, bool bBold = false)
+inline TSharedRef<STextBlock> Line(const TAttribute<FText> &Value, float Size, const TAttribute<FSlateColor> &Color = TextPrimary, bool bBold = false)
 {
     return SNew(STextBlock).Text(Value).Font(Font(Size, bBold)).ColorAndOpacity(Color).OverflowPolicy(ETextOverflowPolicy::Ellipsis);
 }
@@ -104,6 +104,13 @@ inline FText AlarmText(const FHypermonitorsReading &Reading)
     return Reading.Alarm == EHypermonitorsAlarm::Low    ? NSLOCTEXT("Hypermonitors", "UiTooLow", "TOO LOW")
            : Reading.Alarm == EHypermonitorsAlarm::High ? NSLOCTEXT("Hypermonitors", "UiTooHigh", "TOO HIGH")
                                                         : FText::GetEmpty();
+}
+/** AlarmText in white on dark red, as red text is hard to read on the windows' greys. Takes no room without an alarm. */
+inline TSharedRef<SWidget> AlarmBadge(TFunction<FHypermonitorsReading()> Read, float Size)
+{
+    const auto Badge = Surface(Line(TAttribute<FText>::CreateLambda([Read] { return AlarmText(Read()); }), Size, FLinearColor::White, true), FSlateColor(RowAlarm), FMargin(3, 1));
+    Badge->SetVisibility(TAttribute<EVisibility>::CreateLambda([Read] { return Read().Alarm == EHypermonitorsAlarm::None ? EVisibility::Collapsed : EVisibility::HitTestInvisible; }));
+    return Badge;
 }
 /** Of no kind, so amounts of it have no unit, but the same decimals. */
 inline FHypermonitorsReading Unitless(const FHypermonitorsReading &Reading)

@@ -61,8 +61,8 @@ TSharedRef<SWidget> WindowLive(TFunction<FText()> Name, TFunction<FHypermonitors
                  SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(STextBlock).Font(Font(30, true)).Text_Lambda([Read] {
                      const FHypermonitorsReading Reading = Read();
                      return Reading.Kind == EHypermonitorsKind::None || Reading.IsState() ? HypermonitorsText::Status(Reading) : HypermonitorsText::Amount(Reading, Reading.Value);
-                 }).ColorAndOpacity_Lambda([Read] { return FSlateColor(Read().Alarm == EHypermonitorsAlarm::None ? Orange : Red); })] +
-                 SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0, 0, 0)[Line(TAttribute<FText>::CreateLambda([Read] { return AlarmText(Read()); }), 15, Red, true)] +
+                 }).ColorAndOpacity_Lambda([Read] { return FSlateColor(Read().Alarm == EHypermonitorsAlarm::None ? Orange : FLinearColor::White); })] +
+                 SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0, 0, 0)[AlarmBadge(Read, 15)] +
                  SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center)[Line(TAttribute<FText>::CreateLambda([Read] {
                      const FHypermonitorsReading Reading = Read();
                      return Reading.Share() < 0.f ? FText::GetEmpty()
@@ -104,17 +104,14 @@ TSharedRef<SWidget> WindowRow(const TSharedPtr<FHypermonitorsRow> &Item, TFuncti
 {
     using namespace HypermonitorsUi;
     const auto Tone = [IsChosen](TFunction<FLinearColor()> Color) {
-        return TAttribute<FSlateColor>::CreateLambda([IsChosen, Color] { return FSlateColor(IsChosen && IsChosen() ? TextPrimary : Color()); });
+        return TAttribute<FSlateColor>::CreateLambda([IsChosen, Color] { return FSlateColor(IsChosen && IsChosen() ? FLinearColor::White : Color()); });
     };
-    const auto Of = Line(TAttribute<FText>::CreateLambda(Network), 12), Alarm = Line(TAttribute<FText>::CreateLambda([Item] { return AlarmText(Item->Reading); }), 12, Red, true);
-    Of->SetColorAndOpacity(Tone([] { return TextMuted; }));
-    Alarm->SetColorAndOpacity(Tone([] { return Red; }));
-    return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(TAttribute<FText>::CreateLambda([Item] { return HypermonitorsText::Name(Item->Name, Item->Reading); }), 14)] +
-                SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 0, 0)[Of] +
-                SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 0, 0)[Alarm] +
+    return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Line(TAttribute<FText>::CreateLambda([Item] { return HypermonitorsText::Name(Item->Name, Item->Reading); }), 14, Tone([] { return TextPrimary; }))] +
+                SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 0, 0)[Line(TAttribute<FText>::CreateLambda(Network), 12, Tone([] { return TextMuted; }))] +
+                SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4, 0, 0, 0)[AlarmBadge([Item] { return Item->Reading; }, 12)] +
                 SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 6, 0)[SNew(STextBlock).Font(Font(14, true)).Text_Lambda([Item] {
                     return Item->Reading.Kind == EHypermonitorsKind::None ? HypermonitorsText::Status(Item->Reading) : HypermonitorsText::Value(Item->Reading);
-                }).ColorAndOpacity(Tone([Item] { return Item->Reading.Alarm != EHypermonitorsAlarm::None ? Red : Item->Reading.Kind == EHypermonitorsKind::None ? TextMuted : Orange; }))];
+                }).ColorAndOpacity(Tone([Item] { return Item->Reading.Alarm != EHypermonitorsAlarm::None ? FLinearColor::White : Item->Reading.Kind == EHypermonitorsKind::None ? TextMuted : Orange; }))];
 }
 /** The box in front of a sensor in a list: orange with its place, or empty. */
 TSharedRef<SWidget> WindowPlace(TFunction<bool()> IsOn, TFunction<int32()> Place)

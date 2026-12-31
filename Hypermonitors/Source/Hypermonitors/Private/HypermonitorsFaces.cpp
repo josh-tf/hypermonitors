@@ -175,7 +175,7 @@ TSharedRef<SWidget> FHypermonitorsFaces::RowLine(const FHypermonitorsRow &Row, b
                            [Line(bNothing ? HypermonitorsText::Status(Of) : HypermonitorsText::Value(Of), bNothing ? 22 : 27,
                                  bNothing ? TextMuted : FLinearColor::White, !bNothing)] +
                        SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(136)[Last]],
-                   FSlateColor(bAlarm ? Hex(TEXT("7A1E15")) : bShaded ? Hex(TEXT("23262A")) : Hex(TEXT("17191C"))), FMargin(12, 0));
+                   FSlateColor(bAlarm ? RowAlarm : bShaded ? Hex(TEXT("23262A")) : Hex(TEXT("17191C"))), FMargin(12, 0));
 }
 
 TSharedRef<SWidget> FHypermonitorsFaces::HandheldRow(const FHypermonitorsRow &Row, bool bShaded)
@@ -187,9 +187,10 @@ TSharedRef<SWidget> FHypermonitorsFaces::HandheldRow(const FHypermonitorsRow &Ro
     TArray<FText> Under = {HypermonitorsText::Subject(Row.Name, Of)};
     if (Of.IsStopped() && !Of.IsState()) // why it is 0
         Under.Insert(HypermonitorsText::Status(Of), 0);
+    Under.Insert(AlarmText(Of), 0);
     Under.RemoveAll([](const FText &Each) { return Each.IsEmpty(); });
     if (Under.Num())
-        Name->AddSlot().AutoHeight()[Fitted(FText::Join(INVTEXT(" · "), Under), 17, TextMuted)];
+        Name->AddSlot().AutoHeight()[Fitted(FText::Join(INVTEXT(" · "), Under), 17, bAlarm ? FLinearColor::White : TextMuted)];
     const auto Lines = SNew(SVerticalBox) +
                        SVerticalBox::Slot().FillHeight(1).VAlign(VAlign_Center)
                            [SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Name] +
@@ -199,7 +200,7 @@ TSharedRef<SWidget> FHypermonitorsFaces::HandheldRow(const FHypermonitorsRow &Ro
         Lines->AddSlot().AutoHeight().Padding(0, 0, 0, 7)[Bar(Of.Share(), BarColor(Of), 11)];
     return Surface(SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(8)[Surface(SNullWidget::NullWidget, FSlateColor(StatusColor(Of)), FMargin(0))]] +
                        SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12, 0)[Icon(Of, 60)] + SHorizontalBox::Slot().FillWidth(1)[Lines],
-                   FSlateColor(bAlarm ? Hex(TEXT("7A1E15")) : bShaded ? Hex(TEXT("23262A")) : Hex(TEXT("17191C"))), FMargin(0, 0, 14, 0));
+                   FSlateColor(bAlarm ? RowAlarm : bShaded ? Hex(TEXT("23262A")) : Hex(TEXT("17191C"))), FMargin(0, 0, 14, 0));
 }
 
 TSharedRef<SWidget> FHypermonitorsFaces::Total(const FHypermonitorsRow &Row, double Scale)
