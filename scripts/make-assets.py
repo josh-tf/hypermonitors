@@ -4,8 +4,8 @@ The buildings are C++ classes (HypermonitorsBuildings.h) that load the models by
 at runtime (Hypermonitors.cpp). The models, their sizes and collision boxes and the light colours come from
 scripts/make-models.py, which writes them to assets/.
 """
-from pathlib import Path
 import json
+from pathlib import Path
 
 import unreal
 
