@@ -610,6 +610,11 @@ msgctxt "Hypermonitors,UiClear"
 msgid "Clear"
 msgstr "Очистити"
 
+#: HypermonitorsWidget.cpp
+msgctxt "Hypermonitors,UiClose"
+msgid "Close"
+msgstr "Закрити"
+
 #: HypermonitorsDisplay.cpp
 msgctxt "Hypermonitors,UiDashboard"
 msgid "Dashboard"
