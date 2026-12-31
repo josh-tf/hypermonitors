@@ -15,6 +15,9 @@ UCLASS(Abstract)
 class HYPERMONITORS_API UHypermonitorsWindow : public UFGInteractWidget
 {
     GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FHypermonitorsWikiCaptureTest;
+#endif
   public:
     UHypermonitorsWindow(const FObjectInitializer &ObjectInitializer);
     virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -63,6 +66,9 @@ UCLASS()
 class HYPERMONITORS_API UHypermonitorsSensorWindow : public UHypermonitorsWindow
 {
     GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FHypermonitorsWikiCaptureTest;
+#endif
   public:
     virtual void ReleaseSlateResources(bool ReleaseChildren) override;
 
@@ -89,6 +95,9 @@ UCLASS(Abstract)
 class HYPERMONITORS_API UHypermonitorsListWindow : public UHypermonitorsWindow
 {
     GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FHypermonitorsWikiCaptureTest;
+#endif
   public:
     virtual void ReleaseSlateResources(bool ReleaseChildren) override;
 
@@ -129,6 +138,9 @@ UCLASS()
 class HYPERMONITORS_API UHypermonitorsScreenWindow : public UHypermonitorsListWindow
 {
     GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FHypermonitorsWikiCaptureTest;
+#endif
   public:
     virtual void ReleaseSlateResources(bool ReleaseChildren) override;
 
@@ -187,6 +199,9 @@ UCLASS()
 class HYPERMONITORS_API UHypermonitorsHandheldWindow : public UHypermonitorsListWindow
 {
     GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FHypermonitorsWikiCaptureTest;
+#endif
   public:
     virtual void ReleaseSlateResources(bool ReleaseChildren) override;
 

@@ -13,6 +13,9 @@ UCLASS()
 class HYPERMONITORS_API AHypermonitorsSensor : public AFGBuildableConveyorMonitor
 {
     GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FHypermonitorsWikiCaptureTest;
+#endif
   public:
     AHypermonitorsSensor();
     virtual void PostSerializedFromBlueprint(bool bBlueprintWorld = false) override;
@@ -205,6 +208,9 @@ UCLASS()
 class HYPERMONITORS_API AHypermonitorsScreen : public AFGBuildable
 {
     GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FHypermonitorsWikiCaptureTest;
+#endif
   public:
     AHypermonitorsScreen();
     virtual void PostSerializedFromBlueprint(bool bBlueprintWorld = false) override;

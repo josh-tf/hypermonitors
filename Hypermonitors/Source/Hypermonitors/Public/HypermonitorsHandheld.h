@@ -16,6 +16,9 @@ UCLASS()
 class HYPERMONITORS_API AHypermonitorsHandheld : public AFGEquipment
 {
     GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FHypermonitorsWikiCaptureTest;
+#endif
   public:
     AHypermonitorsHandheld();
     /** Poses and montages from the game's Object Scanner onto our class defaults. At startup. */
