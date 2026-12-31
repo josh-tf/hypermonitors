@@ -62,6 +62,9 @@ class SHypermonitorsPiece : public SCompoundWidget
 /** The screen in small. Holds the tiles as edited. */
 class SHypermonitorsBoard : public SCompoundWidget
 {
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FHypermonitorsWikiCaptureTest;
+#endif
     using FTile = FHypermonitorsTile;
 
   public:

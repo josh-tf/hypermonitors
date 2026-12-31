@@ -11,6 +11,9 @@ UCLASS()
 class HYPERMONITORS_API UHypermonitorsDisplay : public UWidgetComponent
 {
     GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FHypermonitorsWikiCaptureTest;
+#endif
   public:
     UHypermonitorsDisplay(const FObjectInitializer &ObjectInitializer);
     /** Null on a dedicated server. At is relative to Owner's root, the middle of the face; the face looks along +Y turned by Yaw. */
