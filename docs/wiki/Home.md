@@ -25,7 +25,7 @@ Live monitoring for belts, pipes, machines, storage and power. Put a monitor on 
 
 You need Satisfactory 1.2.6 (CL520140) with SML 3.12.1. It runs on Windows clients, and on Windows and Linux dedicated servers. Install the same mod version on the host and every client. The mod is in beta, so keep a backup of your saves.
 
-This wiki describes version 0.5.2.
+This wiki describes version 0.5.3.
 
 ## Getting help
 

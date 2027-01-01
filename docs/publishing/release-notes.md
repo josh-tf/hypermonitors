@@ -1,13 +1,20 @@
-A tidier order in the shared Hyper build menu tab. Beta: keep a backup of your saves.
+Alarms that are easier to read, and keyboard use in the windows. Beta: keep a backup of your saves.
+
+## New
+
+- **Keyboard use in the windows:** Tab moves between buttons and fields, and Enter or Space presses the selected button. A white outline shows which one that is.
 
 ## Changed
 
-- **In the Hyper tab:** the Hypermonitors section now comes after the drones. Nothing changes in the Logistics tab.
+- **Alarms on the handheld:** a row in alarm now says TOO LOW or TOO HIGH.
 
-The Hyper tab is the option under pause menu > **Mods** > **Hypermonitors** > **Show in the Hyper build menu tab**, off by default. Its new order needs this round's versions of the other Hyper mods too: with older ones, some sections are out of place until you update them.
+## Fixed
+
+- **Alarm text in the windows** is white on dark red. It was red on grey, which was hard to read.
+- **The selected sensor** stays readable while it is in alarm.
 
 ## Install
 
-This version isn't on ficsit.app yet. To get it now, download the zip for your platform (`Hypermonitors-0.5.1-Windows.zip`, `-WindowsServer.zip` or `-LinuxServer.zip`) and extract it into `FactoryGame/Mods/Hypermonitors`. `Hypermonitors-0.5.1.zip` holds all three, for mod managers.
+This version isn't on ficsit.app yet. To get it now, download the zip for your platform (`Hypermonitors-0.5.3-Windows.zip`, `-WindowsServer.zip` or `-LinuxServer.zip`) and extract it into `FactoryGame/Mods/Hypermonitors`, replacing the old version. `Hypermonitors-0.5.3.zip` holds all three, for mod managers.
 
 Built for Satisfactory 1.2.6 with SML 3.12.1. Use the same mod version on the server and every client.
